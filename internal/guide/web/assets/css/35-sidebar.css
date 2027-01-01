@@ -24,4 +24,4 @@
 #_panel .bar { position: sticky; top: 0; display: flex; justify-content: end; padding-block: var(--space-3); background: var(--page); }
 #_panel .tools { margin-bottom: var(--space-4); }
 /* A tap beside the menu only closes it, and does not also follow a link behind it. */
-body:has(#_panel:popover-open) :is(header, main, footer) { pointer-events: none; }
+body:has(#_panel:popover-open) :is(header, main, footer, #_contents) { pointer-events: none; }

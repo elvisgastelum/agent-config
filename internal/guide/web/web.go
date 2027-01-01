@@ -87,6 +87,7 @@ type view struct {
 	Prev, Next, Section *link
 	List                []link // the pages below this one, on the page of a section
 	Body                template.HTML
+	Contents            []heading // the headings of the page, for On this page
 	PageKey             string
 	Questions           []question
 }
@@ -246,12 +247,19 @@ func newView(agiVersion string, all []edition, n, i int) view {
 		}
 	}
 	v.PageKey = path.Join(string(e.section), e.page.Name)
-	v.Body = body(b.RewriteLinks(e.page.XHTML, func(target book.Page) string { return href(e.path, ed.folder+pagePath(target)) }))
+	written := b.Lang // the language of the text of the page
+	if v.Untranslated != "" {
+		written = v.Untranslated
+	}
+	v.Body, v.Contents = body(b.RewriteLinks(e.page.XHTML, func(target book.Page) string { return href(e.path, ed.folder+pagePath(target)) }), textsOf[written])
 	if v.Untranslated != "" {
 		return v // the questions of the site are not in the language of the page
 	}
 	for _, q := range e.page.Questions {
 		v.Questions = append(v.Questions, question{Question: q, Key: fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%#v", q)))[:12]})
+	}
+	if len(v.Questions) > 0 {
+		v.Contents = append(v.Contents, heading{ID: "_questions", Text: template.HTML(template.HTMLEscapeString(ed.texts.Quiz.Questions))})
 	}
 	return v
 }
@@ -259,15 +267,23 @@ func newView(agiVersion string, all []edition, n, i int) view {
 var (
 	inlineCode = regexp.MustCompile(`<code>[^<]*</code>`)
 	optionName = regexp.MustCompile(`--[a-z][a-z-]*`)
-	tableBox   = strings.NewReplacer("<table>", `<div class="table"><table>`, "</table>", "</table></div>")
 )
 
-// body is the text of a page of the book as HTML. The book refuses raw HTML and escapes all text,
-// so a tag here is always one of its own.
-func body(xhtml string) template.HTML {
-	xhtml = tableBox.Replace(xhtml) // a wide table scrolls in its box, not with the page
+// body is the text of a page of the book as HTML, with its headings. The book refuses raw HTML and escapes all text,
+// so a tag here is always one of its own. t has the words of the language of the text.
+func body(xhtml string, t texts) (template.HTML, []heading) {
+	// A wide table or code block scrolls in its box, and the keyboard needs to reach the box to scroll it.
+	region := func(label string) string {
+		return `role="group" aria-label="` + template.HTMLEscapeString(label) + `" tabindex="0"`
+	}
+	xhtml = strings.NewReplacer(
+		"<table>", `<div class="table" `+region(t.Reading.Table)+`><table>`, "</table>", "</table></div>",
+		"<pre>", `<pre `+region(t.Reading.Code)+`>`,
+	).Replace(xhtml)
 	// A browser may break a line after a hyphen, and a lone -- means something else.
-	return template.HTML(inlineCode.ReplaceAllStringFunc(xhtml, func(code string) string {
+	xhtml = inlineCode.ReplaceAllStringFunc(xhtml, func(code string) string {
 		return optionName.ReplaceAllString(code, "<span>$0</span>")
-	}))
+	})
+	xhtml, contents := linkHeadings(xhtml)
+	return template.HTML(xhtml), contents
 }

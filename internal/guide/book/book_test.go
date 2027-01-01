@@ -103,6 +103,8 @@ func TestNewFaults(t *testing.T) {
 		{name: "code in image text", files: one(page("1", "![`agi nope`](a.svg)")), want: "items/a.md:6: the text of an image"},
 		{name: "second document", files: asked(questions + "---\n" + questions), want: "items/a.questions.yaml: only one YAML document"},
 		{name: "heading 1", files: one(page("1", "x\n\n# H")), want: "items/a.md:8: a heading of level 1"},
+		{name: "link in heading", files: one(page("1", "x\n\n## [a](#b)")), want: "items/a.md:8: a heading has no link"},
+		{name: "address in heading", files: one(page("1", "x\n\n## At <https://example.com/>")), want: "items/a.md:8: a heading has no link"},
 		{name: "questions key", files: asked("- question: Q\n  hint: h\n"), want: "items/a.questions.yaml:2: field hint"},
 		{name: "no question", files: asked(""), want: "items/a.questions.yaml: the file needs"},
 		{name: "blank question", files: asked(strings.Replace(questions, "Q?", "' '", 1)), want: "items/a.questions.yaml: question 1: the question"},

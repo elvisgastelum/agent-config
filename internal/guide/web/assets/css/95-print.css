@@ -1,6 +1,7 @@
 @media print {
   :root, :root[data-theme] { color-scheme: light; }
-  header, footer, #_panel[popover], .turn, .quiz, .code button { display: none; }
+  header, footer, #_panel[popover], #_contents, .turn, .quiz, .code button { display: none; }
+  .anchor::after { content: none; }
   pre { white-space: pre-wrap; }
   .table { overflow: visible; }
   /* Browsers leave out backgrounds on paper. */
