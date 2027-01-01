@@ -53,6 +53,23 @@ func search(p *page, query string) answer {
 	return got
 }
 
+// ranked gives the hrefs of the results in the order of the ranking, which the dialog then groups by section:
+// TestSearchGroups compares the two.
+func ranked(p *page, query string) []string {
+	p.t.Helper()
+	typed, err := json.Marshal(query)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	got, err := chromedp.Run(p.ctx, chromedp.Evaluate[[]string](fmt.Sprintf(`fetch(new URL('search.json', site))
+		.then(answer => answer.json()).then(pages => ranker(pages)(%s).results.slice(0, 20)
+			.map(({ page, heading }) => page.path + (heading ? '#' + heading.id : '')))`, typed), chromedp.EvalAwaitPromise))
+	if err != nil {
+		p.t.Fatalf("%q: %v", query, err)
+	}
+	return got
+}
+
 // sections gives, for each href, the text of the page it leads to: of the whole text, or of the heading of
 // its hash up to the next heading with an id. It gives "" when the page has no such id.
 func sections(p *page, hrefs []string) []string {
@@ -141,7 +158,7 @@ func TestSearchQueries(t *testing.T) {
 				if q.lang != lang {
 					continue
 				}
-				got := search(p, q.query).Hrefs
+				got := ranked(p, q.query)
 				if q.none && len(got) > 0 {
 					t.Errorf("%q: %q, want none", q.query, got)
 				}
