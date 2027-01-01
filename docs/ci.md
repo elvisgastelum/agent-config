@@ -18,7 +18,9 @@ merge gate (RIG-160); nothing is a required check. Job `test`:
 - `go vet ./...` and `go test ./...`, the merge gate (what `make test` runs).
   The hook timing test (`TestHookMedianRunTime`, a 30ms median bound) runs in
   a step of its own: beside the other test packages the runner's cores are
-  contended and its median drifts past the bound.
+  contended and its median drifts past the bound. The step sets
+  `AGI_TEST_HOOK_LIMIT: 60ms`, because this runner can exceed 30ms even then;
+  everywhere else the bound stays 30ms.
 - A `make install` / `make uninstall` round trip into a temporary `PREFIX`,
   which also runs `agi --version` and `agent-config --version`.
 - The pure-Go check and the cross-build of every release target (RIG-158).
