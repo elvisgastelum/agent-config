@@ -231,14 +231,15 @@ jobs:
           # files fails (tar: File exists).
           cache: false
 
-      # As ci.yml runs it: the hook timing test runs alone, because beside
-      # the other test packages the runner's cores are contended.
+      # The PR runner is on the same host and has twice the CPU share. Beside a
+      # run of ci.yml, internal/cli takes more than 10 minutes here, the default
+      # limit of go test, and the hook timing test measures the host and not agi.
+      # So that test is left to ci.yml, which runs it on every pull request and push.
       - name: Test
         if: steps.tag.outputs.skip != 'true'
         run: |
           go vet ./...
-          go test -skip '^TestHookMedianRunTime$' ./...
-          go test -count=1 -run '^TestHookMedianRunTime$' ./internal/cli
+          go test -timeout 25m -skip '^TestHookMedianRunTime$' ./...
 
       # The runner has no gh (used below to upload the attestation bundle);
       # install a pinned release, checked against its published SHA-256, into
