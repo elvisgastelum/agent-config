@@ -31,7 +31,7 @@ Example, with the description of `track` shortened:
     {
       "id": "model-ladder",
       "title": "Model ladder",
-      "description": "Route reads and edits to the cheapest capable model (fast → balanced → deep): ladder agents, skill, instructions, read guard, review models.",
+      "description": "Route reads and edits to the cheapest capable model (fast → balanced → deep): ladder agents, skill, instructions, read guard.",
       "maturity": "stable",
       "entries": [
         {
@@ -234,7 +234,6 @@ Prints the saved config as `{"path", "config"}`. `path` is the config file. `con
 | `config.version` | number | Config format version. |
 | `config.components` | array of strings | Components agi manages. |
 | `config.tiers` | object | Model and effort per runtime and rung (`fast`, `balanced`, `deep`). Each rung has `model` and `effort`. |
-| `config.reviewTiers` | object | Rung used by each review agent, such as `review-risk`. |
 | `config.minLines` | number | Line threshold for the read guard. |
 | `config.catalog` | array | Saved catalog entries with `item`, `runtimes` and `settings`. Empty when nothing is installed. |
 | `config.design_root` | string | Per-machine design root. Present only when set; see [Design root](#design-root). Go only: TypeScript 0.26 drops it. |
@@ -252,8 +251,7 @@ Example, with nothing installed. The `tiers` object is shortened to the claude r
       "agents",
       "skill",
       "instructions",
-      "read-guard",
-      "review-models"
+      "read-guard"
     ],
     "tiers": {
       "claude": {
@@ -270,13 +268,6 @@ Example, with nothing installed. The `tiers` object is shortened to the claude r
           "effort": "high"
         }
       }
-    },
-    "reviewTiers": {
-      "review-risk": "balanced",
-      "review-resilience": "balanced",
-      "review-readability": "fast",
-      "review-reliability": "balanced",
-      "review-refuter": "balanced"
     },
     "minLines": 350,
     "catalog": []

@@ -65,7 +65,7 @@ func readGolden(t *testing.T, rel string) string {
 		t.Fatal(err)
 	}
 	// The TypeScript goldens name the item figma-source-of-truth; Go renamed it (ACG-27).
-	return tsrename.Text(string(b))
+	return golden.WithoutReviewModels(tsrename.Text(string(b)))
 }
 
 // catalogText is a TypeScript catalog golden after the rename. The id column has a fixed width,

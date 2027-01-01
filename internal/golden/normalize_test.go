@@ -181,22 +181,12 @@ func TestNormalizerCommandPhrasesLearnDigest(t *testing.T) {
 
 func TestNormalizerGentleAITexts(t *testing.T) {
 	n, _ := newTestNormalizer(t)
-	const (
-		pi   = "install a Pi subagent extension so Pi can call ladder agents"
-		rule = "4. Do not climb for speed. A wrong cheap answer that you then verify still costs less than starting high."
-	)
-	if got, want := n.Text(pi), "install a Pi subagent extension (for example gentle-pi) so Pi can call ladder agents"; got != want {
+	const pi = "install a Pi subagent extension so Pi can call ladder agents"
+	want := "install a Pi subagent extension (for example gentle-pi) so Pi can call ladder agents"
+	if got := n.Text(pi); got != want {
 		t.Errorf("Text(%q) = %q, want %q", pi, got, want)
 	}
-	got := n.Text(rule)
-	if !strings.HasPrefix(got, rule+"\n\n## Gentle AI reviews\n\nGentle AI review agents (") || !strings.HasSuffix(got, "before capturing the result.") {
-		t.Errorf("Text(%q) = %q, want the Gentle AI section after it", rule, got)
-	}
-	for _, near := range []string{
-		got,
-		"install a Pi subagent extension so Pi can call agents",
-		"4. Do not climb for speed.",
-	} {
+	for _, near := range []string{want, "install a Pi subagent extension so Pi can call agents"} {
 		if got := n.Text(near); got != near {
 			t.Errorf("Text(%q) = %q, want it unchanged", near, got)
 		}

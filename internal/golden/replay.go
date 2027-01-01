@@ -89,6 +89,10 @@ type Options struct {
 	// against the real CLI set it to tsrename.Args; playback fakes keyed by the recorded args
 	// leave it nil. It never touches recorded output.
 	TranslateArgs func(args []string) []string
+	// WithoutReviewModels cuts the removed review-models feature out of the golden texts before
+	// they are compared (ReviewModelsRule). Replays against the real CLI set it; playback fakes
+	// print the recorded texts and leave it off.
+	WithoutReviewModels bool
 }
 
 // Difference is one place where Go output deviates from the golden.
@@ -711,6 +715,18 @@ func (r *replayer) replayStep(step string) ([]Difference, error) {
 					it.text = r.opts.Canonical(k, it.text)
 					m[k] = it
 				}
+			}
+		}
+	}
+	if r.opts.WithoutReviewModels {
+		rule, err := ReviewModelsRule(r.blobs)
+		if err != nil {
+			return nil, err
+		}
+		for k, it := range golden {
+			if it.hasText() {
+				it.text = rule(it.text)
+				golden[k] = it
 			}
 		}
 	}

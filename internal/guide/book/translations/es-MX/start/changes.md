@@ -1,7 +1,7 @@
 ---
 title: Lo que agi cambia en tu computadora
 summary: Cada tipo de archivo que escribe agi y cómo deshacer cada uno
-source: d0043776bb80
+source: 41f1069a1877
 ---
 
 agi escribe archivos en tres lugares: la carpeta de configuración de tu agente de código, un repositorio cuando se lo pides y sus propias carpetas. No corre en segundo plano: lo arrancas tú o lo arranca tu agente, por ejemplo para una [protección](../start/glossary.md#guard).
@@ -22,7 +22,7 @@ agi escribe archivos en tres lugares: la carpeta de configuración de tu agente 
 | Protecciones y configuración | `settings.json` | nada | nada | nada |
 | Servidor MCP | `~/.claude.json` | `config.toml` | `opencode.json` | `mcp.json` |
 
-`settings.json` también guarda la línea de estado (`statusline`), el modo de permisos (`bypass-permissions`) y, con `track` para un [repo de planes](../concepts/plan-repo.md), los hooks que muestran lo que cambió tu equipo. Un [servidor MCP](../start/glossary.md#mcp-server) llega con `mcp-server`, con `track` para un repo de planes y cuando configuras Kaneo. Cuando tienes los agentes de revisión de [Gentle AI](../start/glossary.md#gentle-ai), `model-ladder` también configura sus modelos: en `agents/`, en `opencode.json` y, para Pi, además en `subagents.json` y `~/.pi/gentle-ai/models.json`.
+`settings.json` también guarda la línea de estado (`statusline`), el modo de permisos (`bypass-permissions`) y, con `track` para un [repo de planes](../concepts/plan-repo.md), los hooks que muestran lo que cambió tu equipo. Un [servidor MCP](../start/glossary.md#mcp-server) llega con `mcp-server`, con `track` para un repo de planes y cuando configuras Kaneo.
 
 agi respeta `CLAUDE_CONFIG_DIR`, `CODEX_HOME` y otras variables parecidas.
 

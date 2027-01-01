@@ -18,18 +18,28 @@ var textNames = strings.NewReplacer(
 	tsFlag, goFlag,
 )
 
-// Args translates command input recorded from TypeScript: the item id and the flag prefix.
-// It returns a new slice and leaves args untouched.
+// removedFlag and its value removedValue are the one option the recorded commands give that Go
+// removed: agi refuses it, and the rest of those scenarios still has to match.
+const (
+	removedFlag  = "--review"
+	removedValue = "review-risk=deep"
+)
+
+// Args translates command input recorded from TypeScript: the item id, the flag prefix, and the
+// removed option, which goes with its value. It returns a new slice and leaves args untouched.
 func Args(args []string) []string {
-	out := make([]string, len(args))
-	for i, a := range args {
+	out := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		a := args[i]
 		switch {
 		case a == tsID:
-			out[i] = goID
+			out = append(out, goID)
+		case a == removedFlag && i+1 < len(args) && args[i+1] == removedValue:
+			i++
 		case strings.HasPrefix(a, tsFlag):
-			out[i] = goFlag + strings.TrimPrefix(a, tsFlag)
+			out = append(out, goFlag+strings.TrimPrefix(a, tsFlag))
 		default:
-			out[i] = a
+			out = append(out, a)
 		}
 	}
 	return out

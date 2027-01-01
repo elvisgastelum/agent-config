@@ -39,7 +39,7 @@ Use `--min-lines` when the guard refuses too often for your code: `agi install m
 
 ```sh
 agi uninstall model-ladder
-agi install model-ladder --component=agents --component=skill --component=instructions --component=review-models
+agi install model-ladder --component=agents --component=skill --component=instructions
 ```
 
 ## Works well with

@@ -156,8 +156,7 @@ func TestReviewByRiskText(t *testing.T) {
 	}
 }
 
-// TestLadderSkillNamesNoGentleAI reads the raw text: the golden comparisons put the removed
-// section back (golden.GentleAITexts), so they would not notice its return.
+// TestLadderSkillNamesNoGentleAI checks every runtime, including those no golden records.
 func TestLadderSkillNamesNoGentleAI(t *testing.T) {
 	for _, rt := range tiers.Runtimes {
 		if strings.Contains(strings.ToLower(SkillMarkdown(rt, Models{}, 350)), "gentle") {

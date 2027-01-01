@@ -77,21 +77,6 @@ const (
 // Efforts lists every effort, lowest first.
 var Efforts = []Effort{EffortLow, EffortMedium, EffortHigh}
 
-// ReviewLens is a Gentle AI review agent whose model this tool can set.
-type ReviewLens string
-
-// Gentle AI review agents.
-const (
-	LensRisk        ReviewLens = "review-risk"
-	LensResilience  ReviewLens = "review-resilience"
-	LensReadability ReviewLens = "review-readability"
-	LensReliability ReviewLens = "review-reliability"
-	LensRefuter     ReviewLens = "review-refuter"
-)
-
-// ReviewLenses lists every review lens in display order.
-var ReviewLenses = []ReviewLens{LensRisk, LensResilience, LensReadability, LensReliability, LensRefuter}
-
 // TierModel is the model and effort one tier runs with.
 type TierModel struct {
 	// Model is the model id in the runtime's own syntax; empty means "inherit the session model".
@@ -148,16 +133,6 @@ func DefaultTierMap(runtime Runtime) TierMap {
 	return m
 }
 
-// DefaultReviewTiers says which rung each Gentle AI review agent runs on. Readability is
-// pattern work; the rest need judgment.
-var DefaultReviewTiers = map[ReviewLens]Tier{
-	LensRisk:        Balanced,
-	LensResilience:  Balanced,
-	LensReadability: Fast,
-	LensReliability: Balanced,
-	LensRefuter:     Balanced,
-}
-
 // AgentName returns the ladder agent name for a role and tier, such as ladder-reviewer-deep.
 func AgentName(role Role, tier Tier) string {
 	return "ladder-" + roleStems[role] + "-" + string(tier)
@@ -171,9 +146,6 @@ func IsTier(value string) bool { return contains(Tiers, value) }
 
 // IsRuntime reports whether value is a known runtime.
 func IsRuntime(value string) bool { return contains(Runtimes, value) }
-
-// IsReviewLens reports whether value is a known review lens.
-func IsReviewLens(value string) bool { return contains(ReviewLenses, value) }
 
 func contains[T ~string](list []T, value string) bool {
 	for _, v := range list {

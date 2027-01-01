@@ -377,7 +377,18 @@ func TestReapplyEmptyCatalog(t *testing.T) {
 
 func TestReapplyGoneProject(t *testing.T) {
 	home := t.TempDir()
+	// Codex has a kaneo MCP server of its own, so every plan skips the one of the kaneo item.
+	codex := filepath.Join(home, ".codex", "config.toml")
+	if err := os.MkdirAll(filepath.Dir(codex), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(codex, []byte("[mcp_servers.kaneo]\nurl = \"https://kaneo.example.com/mcp\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	old := install(t, home, "0.30.0")
+	apply(t, old, func(cfg *config.Config) (app.Plan, error) {
+		return old.PlanInstall(cfg, "kaneo", app.InstallOptions{Runtimes: []string{"codex"}, Settings: map[string]string{"url": "https://kaneo.example.com"}})
+	})
 	project := t.TempDir()
 	apply(t, old, func(cfg *config.Config) (app.Plan, error) {
 		return old.PlanInstall(cfg, "commit", app.InstallOptions{Project: &project, Runtimes: []string{"claude"}})
@@ -390,10 +401,6 @@ func TestReapplyGoneProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := at(old, "0.31.0")
-	// A review agent file without frontmatter plans its model op as a skip.
-	if err := os.WriteFile(filepath.Join(home, ".claude", "agents", "ladder-reviewer-balanced.md"), []byte("no frontmatter\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	cfg, err := a.LoadConfig()
 	if err != nil {
 		t.Fatal(err)

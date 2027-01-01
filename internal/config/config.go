@@ -42,7 +42,13 @@ const (
 )
 
 // Components lists the ladder's installable components in display order.
-var Components = []string{"agents", "skill", "instructions", "read-guard", "review-models"}
+var Components = []string{"agents", "skill", "instructions", "read-guard"}
+
+// Retired names: a saved one is dropped on load, never kept as unknown.
+const (
+	RetiredComponent = "review-models" // a ladder part
+	retiredTiersKey  = "reviewTiers"   // a root key
+)
 
 // Item is a catalog item the config may name.
 type Item struct {
@@ -134,11 +140,10 @@ type Entry struct {
 // Config is the ladder's settings; which runtimes get it is its model-ladder catalog entry.
 type Config struct {
 	// Version is always 1.
-	Version     int
-	Components  []string
-	Tiers       map[tiers.Runtime]tiers.TierMap
-	ReviewTiers map[tiers.ReviewLens]tiers.Tier
-	MinLines    int
+	Version    int
+	Components []string
+	Tiers      map[tiers.Runtime]tiers.TierMap
+	MinLines   int
 	// Catalog lists the items to install.
 	Catalog []Entry
 	// Unknown is the saved catalog entries naming an item this binary does not have; they are
@@ -218,18 +223,14 @@ type KaneoInstance struct {
 // Default returns the config used when nothing is saved.
 func Default() Config {
 	c := Config{
-		Version:     1,
-		Components:  slices.Clone(Components),
-		Tiers:       map[tiers.Runtime]tiers.TierMap{},
-		ReviewTiers: map[tiers.ReviewLens]tiers.Tier{},
-		MinLines:    DefaultMinLines,
-		Catalog:     []Entry{},
+		Version:    1,
+		Components: slices.Clone(Components),
+		Tiers:      map[tiers.Runtime]tiers.TierMap{},
+		MinLines:   DefaultMinLines,
+		Catalog:    []Entry{},
 	}
 	for _, r := range tiers.Runtimes {
 		c.Tiers[r] = tiers.DefaultTierMap(r)
-	}
-	for k, v := range tiers.DefaultReviewTiers {
-		c.ReviewTiers[k] = v
 	}
 	return c
 }
@@ -289,7 +290,7 @@ func Parse(data []byte, opts Options) (Config, error) {
 		for _, c := range v.arr {
 			if c.isString() && slices.Contains(Components, c.str) {
 				config.Components = append(config.Components, c.str)
-			} else if c.isString() {
+			} else if c.isString() && c.str != RetiredComponent {
 				config.unknownComponents = append(config.unknownComponents, c.str)
 			}
 		}
@@ -314,15 +315,6 @@ func Parse(data []byte, opts Options) (Config, error) {
 					tm.Effort = tiers.Effort(e.str)
 				}
 				config.Tiers[runtime][tier] = tm
-			}
-		}
-	}
-
-	if rt, ok := raw.get("reviewTiers"); ok && rt.kind == kindObject {
-		for _, lens := range rt.keys {
-			tier := rt.obj[lens]
-			if tiers.IsReviewLens(lens) && tier.isString() && tiers.IsTier(tier.str) {
-				config.ReviewTiers[tiers.ReviewLens(lens)] = tiers.Tier(tier.str)
 			}
 		}
 	}
@@ -879,11 +871,6 @@ func (c Config) Marshal() []byte {
 		tierMembers = append(tierMembers, member{string(r), outObject(perTier)})
 	}
 	tierMembers = c.extra["tiers"].appendTo(tierMembers)
-	reviewMembers := []member{}
-	for _, l := range tiers.ReviewLenses {
-		reviewMembers = append(reviewMembers, member{string(l), outString(string(c.ReviewTiers[l]))})
-	}
-	reviewMembers = c.extra["reviewTiers"].appendTo(reviewMembers)
 	catalog := []out{}
 	for _, e := range c.Catalog {
 		m := []member{{"item", outString(e.Item)}}
@@ -918,7 +905,6 @@ func (c Config) Marshal() []byte {
 		{"version", outInt(c.Version)},
 		{"components", outArray(comps)},
 		{"tiers", outObject(tierMembers)},
-		{"reviewTiers", outObject(reviewMembers)},
 		{"minLines", outInt(c.MinLines)},
 		{"catalog", outArray(catalog)},
 	}

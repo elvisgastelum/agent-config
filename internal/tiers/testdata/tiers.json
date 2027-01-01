@@ -24,13 +24,6 @@
     "medium",
     "high"
   ],
-  "reviewLenses": [
-    "review-risk",
-    "review-resilience",
-    "review-readability",
-    "review-reliability",
-    "review-refuter"
-  ],
   "orchestrator": "ladder-orchestrator",
   "runtimeLabels": {
     "claude": "Claude Code",
@@ -100,13 +93,6 @@
         "effort": "high"
       }
     }
-  },
-  "defaultReviewTiers": {
-    "review-risk": "balanced",
-    "review-resilience": "balanced",
-    "review-readability": "fast",
-    "review-reliability": "balanced",
-    "review-refuter": "balanced"
   },
   "agentNames": {
     "read/fast": "ladder-read-fast",

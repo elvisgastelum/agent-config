@@ -176,12 +176,12 @@ func TestJSONUndoInvalidJSONErrors(t *testing.T) {
 func TestJSONRequireParent(t *testing.T) {
 	e, home := newEngine(t)
 	path := filepath.Join(home, ".config", "opencode", "opencode.jsonc")
-	op := setOp(t, path, []string{"agent", "review-risk", "model"}, `"m"`)
+	op := setOp(t, path, []string{"agent", "helper", "model"}, `"m"`)
 	op.RequireParent = true
 	if p := mustPlan(t, e, op, nil); p.Action != ActionSkip || p.Reason != "not installed" {
 		t.Errorf("missing file: %+v", p)
 	}
-	put(t, path, "{\n  // keep me\n  \"agent\": {\n    \"review-risk\": { \"mode\": \"subagent\" }\n  }\n}\n")
+	put(t, path, "{\n  // keep me\n  \"agent\": {\n    \"helper\": { \"mode\": \"subagent\" }\n  }\n}\n")
 	if p := mustPlan(t, e, op, nil); p.Action != ActionCreate {
 		t.Errorf("parent present: %+v", p)
 	}
