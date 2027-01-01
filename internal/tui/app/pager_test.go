@@ -14,6 +14,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/elvisgastelum/agent-config/internal/app"
+	"github.com/elvisgastelum/agent-config/internal/golden"
 	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
 	"github.com/elvisgastelum/agent-config/internal/tui/apptest"
 
@@ -113,9 +114,12 @@ func TestStatusAndDoctorMatchGoldens(t *testing.T) {
 		golden            func(string) string
 	}{
 		{"status", "03-status", "Installed by agent-config", openStatus, func(s string) string { return s }},
-		// Go prints no node line: the listed difference continue-*/05-doctor/stdout in
+		// Go prints no node and no gentle-ai line: the listed difference continue-*/05-doctor/stdout in
 		// testdata/differences/doctor.yaml.
-		{"doctor", "05-doctor", "Doctor", openDoctor, func(s string) string { return nodeLine.ReplaceAllString(s, "") }},
+		{"doctor", "05-doctor", "Doctor", openDoctor, func(s string) string {
+			s, _ = golden.DropGentleAICheck(s)
+			return nodeLine.ReplaceAllString(s, "")
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

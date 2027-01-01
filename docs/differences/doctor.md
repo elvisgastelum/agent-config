@@ -4,15 +4,15 @@
 
 Part of the [intentional differences](../intentional-differences.md) from TypeScript 0.26.
 
-- Missing first line `ok node <NODE_VERSION>` (agi needs no Node runtime) and extra last line `warn project hooks <PROJECT>/.claude/settings.json runs agi hooks but agi is not on PATH, ...` (agi's project hooks check; the sandbox has no agi on PATH); every other line equals the golden. (decision: parity: RIG-36 open point on the TS node line; user decision 2026-12-04 (RIG-37): exec-form hook entries, checked by agi doctor)
+- Missing first line `ok node <NODE_VERSION>` (agi needs no Node runtime) and extra last line `warn project hooks <PROJECT>/.claude/settings.json runs agi hooks but agi is not on PATH, ...` (agi's project hooks check; the sandbox has no agi on PATH); the `gentle-ai` line is missing too (agi no longer checks for Gentle AI, remove-gentle-ai plan); every other line equals the golden apart from the neutral Pi text rule in docs/golden.md. (decision: parity: RIG-36 open point on the TS node line; user decision 2026-12-04 (RIG-37): exec-form hook entries, checked by agi doctor; user decision 2026-12 (remove-gentle-ai): no Gentle AI check)
   - `brief-project-claude/05-doctor/stdout`
   - `commit-project-claude/05-doctor/stdout`
   - `planning-project-claude/05-doctor/stdout`
-- Missing first check {name: node} (agi needs no Node runtime) and extra last check {name: project hooks, ok: false} (agi's project hooks check; the sandbox has no agi on PATH); every other check equals the golden. (decision: parity: RIG-36 open point on the TS node line; user decision 2026-12-04 (RIG-37): exec-form hook entries, checked by agi doctor)
+- Missing first check {name: node} (agi needs no Node runtime) and extra last check {name: project hooks, ok: false} (agi's project hooks check; the sandbox has no agi on PATH); the {name: gentle-ai} check is missing too (agi no longer checks for Gentle AI, remove-gentle-ai plan); every other check equals the golden apart from the neutral Pi text rule in docs/golden.md. (decision: parity: RIG-36 open point on the TS node line; user decision 2026-12-04 (RIG-37): exec-form hook entries, checked by agi doctor; user decision 2026-12 (remove-gentle-ai): no Gentle AI check)
   - `brief-project-claude/06-doctor-json/stdout`
   - `commit-project-claude/06-doctor-json/stdout`
   - `planning-project-claude/06-doctor-json/stdout`
-- Missing first line `ok node <NODE_VERSION>`: agi needs no Node runtime; every other line equals the golden. (decision: parity: RIG-36 open point on the TS node line, Go prints nothing in its place)
+- Missing first line `ok node <NODE_VERSION>`: agi needs no Node runtime; the `gentle-ai` line is missing too (agi no longer checks for Gentle AI, remove-gentle-ai plan); every other line equals the golden apart from the neutral Pi text rule in docs/golden.md. (decision: parity: RIG-36 open point on the TS node line, Go prints nothing in its place; user decision 2026-12 (remove-gentle-ai): no Gentle AI check)
   - `content-[ei]*/*-doctor/stdout`
   - `brief-user-*/05-doctor/stdout`
   - `brief-project-[cop][oip]*/05-doctor/stdout`
@@ -28,7 +28,7 @@ Part of the [intentional differences](../intentional-differences.md) from TypeSc
   - `statusline-*/05-doctor/stdout`
   - `bypass-permissions-*/05-doctor/stdout`
   - `fix-claude-code-permissions-*/05-doctor/stdout`
-- Missing first check {name: node}: agi needs no Node runtime; every other check equals the golden. (decision: parity: RIG-36 open point on the TS node line, Go prints nothing in its place)
+- Missing first check {name: node}: agi needs no Node runtime; the {name: gentle-ai} check is missing too (agi no longer checks for Gentle AI, remove-gentle-ai plan); every other check equals the golden apart from the neutral Pi text rule in docs/golden.md. (decision: parity: RIG-36 open point on the TS node line, Go prints nothing in its place; user decision 2026-12 (remove-gentle-ai): no Gentle AI check)
   - `content-[ei]*/*-doctor-json/stdout`
   - `brief-user-*/06-doctor-json/stdout`
   - `brief-project-[cop][oip]*/06-doctor-json/stdout`

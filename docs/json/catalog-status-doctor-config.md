@@ -186,9 +186,9 @@ Prints the checks in order, as `{"checks": [...]}`. Each check has a name, a res
 | `checks[].ok` | boolean | `true` when the check passes. `false` is a warning, not an error. |
 | `checks[].detail` | string | Short result text. |
 
-Check names: `claude`, `opencode`, `codex`, `pi`, `codex multi_agent`, `pi subagents`, `gentle-ai`, `managed files`, `installed version`, one `repo agi version` check per repository (the current one and the saved projects) whose `minAgiVersion` is not met or whose `.plans/settings.json` is invalid, and one `project hooks` check per project directory that has a problem. `project hooks` is new in agi (exec-form hooks, see `docs/windows.md`); TypeScript 0.26's `install location` line is reserved for the self-update port and not printed yet.
+Check names: `claude`, `opencode`, `codex`, `pi`, `codex multi_agent`, `pi subagents`, `managed files`, `installed version`, one `repo agi version` check per repository (the current one and the saved projects) whose `minAgiVersion` is not met or whose `.plans/settings.json` is invalid, and one `project hooks` check per project directory that has a problem. `project hooks` is new in agi (exec-form hooks, see `docs/windows.md`); TypeScript 0.26's `install location` line is reserved for the self-update port and not printed yet.
 
-agi has no `node` check. TypeScript 0.26 printed one first, and agi needs no Node runtime. See `testdata/differences/doctor.yaml`.
+agi has no `node` check. TypeScript 0.26 printed one first, and agi needs no Node runtime. See `testdata/differences/doctor.yaml`. It has no `gentle-ai` check either, though TypeScript 0.26 printed one.
 
 `doctor` exits 0 whether a check warns or not, like TypeScript 0.26.
 
@@ -206,11 +206,6 @@ Example, from a machine with nothing installed:
       "name": "opencode",
       "ok": false,
       "detail": "not installed"
-    },
-    {
-      "name": "gentle-ai",
-      "ok": true,
-      "detail": "not installed (review-models skips)"
     },
     {
       "name": "managed files",

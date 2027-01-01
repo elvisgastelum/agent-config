@@ -86,8 +86,32 @@ func indentChecks(checks []doctorCheck) string {
 	return out
 }
 
+// dropRecordedGentleAI is the Options.RecordedStdout of the Windows goldens: it removes the
+// gentle-ai check from the golden doctor outputs and leaves every other step alone.
+func dropRecordedGentleAI(cmd, stdout string) string {
+	fields := strings.Fields(cmd)
+	if slices.Equal(fields, []string{"agent-config", "doctor"}) || slices.Equal(fields, []string{"agent-config", "doctor", "--json"}) {
+		stdout, _ = DropGentleAICheck(stdout)
+	}
+	return stdout
+}
+
+func TestDropRecordedGentleAI(t *testing.T) {
+	for cmd, want := range map[string]string{
+		"agent-config doctor\n":        "",
+		"agent-config doctor --json\n": "",
+		"agent-config status\n":        gentleAILine,
+		"agent-config doctor --help\n": gentleAILine,
+	} {
+		if got := dropRecordedGentleAI(cmd, gentleAILine); got != want {
+			t.Errorf("dropRecordedGentleAI(%q) = %q, want %q", cmd, got, want)
+		}
+	}
+}
+
 // checkDoctorOutput returns the problems with the doctor steps of rep: the only allowed
-// differences are the golden node line and agi's project hooks warning in projectHooksScenarios.
+// differences are the golden node line, the golden gentle-ai check and agi's project hooks
+// warning in projectHooksScenarios.
 func checkDoctorOutput(goldenDir string, rep *Report) []string {
 	var problems []string
 	scDir := filepath.Join(goldenDir, rep.Scenario)
@@ -137,7 +161,11 @@ func checkDoctorOutput(goldenDir string, rep *Report) []string {
 }
 
 func checkDoctorText(scenario, key string, diff *Difference) string {
-	golden := strings.SplitAfter(diff.Golden, "\n")
+	recorded, ok := DropGentleAICheck(diff.Golden)
+	if !ok {
+		return key + ": golden has no gentle-ai line"
+	}
+	golden := strings.SplitAfter(recorded, "\n")
 	if !goldenNodeLineRe.MatchString(golden[0]) {
 		return key + ": golden does not start with the node line"
 	}
@@ -167,13 +195,17 @@ func checkDoctorText(scenario, key string, diff *Difference) string {
 	}
 	g, p := strings.Join(golden, ""), strings.Join(produced, "")
 	if g != p {
-		return key + ": doctor output differs beyond the node line and project hooks:\n" + UnifiedDiff("golden/"+key, "go/"+key, g, p)
+		return key + ": doctor output differs beyond the node line, gentle-ai and project hooks:\n" + UnifiedDiff("golden/"+key, "go/"+key, g, p)
 	}
 	return ""
 }
 
 func checkDoctorJSON(scenario, key string, diff *Difference) string {
-	golden, err := decodeDoctorJSON("golden", diff.Golden)
+	recorded, ok := DropGentleAICheck(diff.Golden)
+	if !ok {
+		return key + ": golden has no gentle-ai check"
+	}
+	golden, err := decodeDoctorJSON("golden", recorded)
 	if err != nil {
 		return key + ": " + err.Error()
 	}
@@ -207,7 +239,7 @@ func checkDoctorJSON(scenario, key string, diff *Difference) string {
 		return fmt.Sprintf("%s: %d project hooks check(s), want %d", key, hooks, want)
 	}
 	if !slices.Equal(golden, kept) {
-		return key + ": doctor JSON differs beyond the node check and project hooks:\n" +
+		return key + ": doctor JSON differs beyond the node check, gentle-ai and project hooks:\n" +
 			UnifiedDiff("golden/"+key, "go/"+key, indentChecks(golden), indentChecks(kept))
 	}
 	return ""
@@ -222,14 +254,15 @@ func boolCount(b bool) int {
 
 func TestCheckDoctorOutput(t *testing.T) {
 	const (
-		goldenText = "ok   node    <NODE_VERSION>\nok   git     found\n"
+		goldenText = "ok   node    <NODE_VERSION>\n" + gentleAILine + "ok   git     found\n"
 		hooksLine  = "warn project hooks " + projectHooksWarning + ", so guarded tool calls are blocked.\n"
 	)
 	jsonOf := func(checks ...doctorCheck) string { return indentChecks(checks) }
 	node := doctorCheck{Name: "node", OK: true, Detail: "<NODE_VERSION>"}
 	git := doctorCheck{Name: "git", OK: true, Detail: "found"}
 	hooks := doctorCheck{Name: "project hooks", OK: false, Detail: projectHooksWarning + ", so guarded tool calls are blocked."}
-	goldenJSON := jsonOf(node, git)
+	gentle := doctorCheck{Name: "gentle-ai", OK: true, Detail: "not installed (review-models skips)"}
+	goldenJSON := jsonOf(node, gentle, git)
 	// Check the warning as it reads once brief-guard is ported, whatever this build implements.
 	saved := guardImplemented
 	guardImplemented = func(string) bool { return true }
@@ -274,6 +307,8 @@ func TestCheckDoctorOutput(t *testing.T) {
 			{"clean", rep(cleanText, cleanJSON), noHooks},
 			{"changed line", rep("ok   git     other\n", cleanJSON), 1 + noHooks/2},
 			{"missing difference", rep("-", "-"), 2},
+			{"gentle-ai still printed", rep(gentleAILine+cleanText, jsonOf(gentle, git)), 2},
+			{"gentle-ai and another line missing", rep("", jsonOf([]doctorCheck{}...)), 2},
 			{"hooks present", rep(cleanText+hooksLine, jsonOf(git, hooks)), hooksPresent},
 		}
 		if withHooks {

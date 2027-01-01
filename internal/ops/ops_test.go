@@ -383,7 +383,7 @@ func TestFrontmatterChangedIsKept(t *testing.T) {
 	}
 	res, err := e.Uninstall(func(*manifest.Record) bool { return true }, false)
 	if err != nil || res[0].Outcome != UndoKeptModified ||
-		res[0].Note != "value changed since install (gentle-ai sync?); left as is" {
+		res[0].Note != "value changed since install; left as is" {
 		t.Fatalf("res = %+v err = %v", res, err)
 	}
 	if len(records(t, e)) != 1 {

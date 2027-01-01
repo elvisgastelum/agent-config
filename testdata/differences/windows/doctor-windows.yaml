@@ -1,5 +1,5 @@
 # The Windows doctor checks (RIG-107) as TestWindowsGoldensJustified sees it. On Windows
-# `agi doctor` adds a `git bash` check between `gentle-ai` and `managed files`, in
+# `agi doctor` adds a `git bash` check right before `managed files`, in
 # text and --json. The replay sandbox has PATH=<BIN> and no ProgramFiles or LocalAppData, so on
 # every runner the check warns with fixed text; where it does find Git Bash, the
 # normaliser writes <GIT_BASH_PATH> (docs/golden.md). Checked mechanically and
@@ -8,8 +8,8 @@
 goos: [windows]
 differences:
   - path: "*/*-doctor/stdout"
-    reason: "One Windows-only line between `gentle-ai` and `managed files`: `git bash` (found, <GIT_BASH_PATH>, or the Git for Windows warning)."
+    reason: "One Windows-only line right before `managed files`: `git bash` (found, <GIT_BASH_PATH>, or the Git for Windows warning)."
     decision: "docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax"
   - path: "*/*-doctor-json/stdout"
-    reason: "One Windows-only check record between `gentle-ai` and `managed files`: `git bash`, as in the text doctor."
+    reason: "One Windows-only check record right before `managed files`: `git bash`, as in the text doctor."
     decision: "docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax"
