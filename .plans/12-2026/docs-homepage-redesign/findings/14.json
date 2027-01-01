@@ -1,0 +1,11 @@
+{
+  "detail": "A stable release publishes whatever is on main",
+  "id": 14,
+  "kind": "risk",
+  "lens": "delivery",
+  "recommendation": "Merge stories into one integration branch and merge it to main when complete",
+  "resolution": "Settled by the user or by recommendation, see decisions",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "A half-finished redesign could go live"
+}

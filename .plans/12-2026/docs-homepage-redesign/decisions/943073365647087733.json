@@ -1,0 +1,8 @@
+{
+  "answer": "First story adds the branch to ci.yml push triggers and config_test.go:497 and a CLAUDE.md exception; last story removes them; ticket branches start from and merge into it",
+  "decided_by": "recommendation",
+  "id": 943073365647087733,
+  "question": "CI and rules for the integration branch integration/docs-homepage-redesign",
+  "topic": "integration-ci",
+  "why": "Otherwise merges get no CI"
+}

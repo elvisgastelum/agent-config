@@ -1,0 +1,11 @@
+{
+  "detail": "Motion has no accessibility limits; reveals can leave content hidden",
+  "id": 6,
+  "kind": "gap",
+  "lens": "experience",
+  "recommendation": "Hero plays once under 5s; content visible by default; test no-JS, print, anchors, reduced motion",
+  "resolution": "Settled by the user or by recommendation, see decisions",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "WCAG 2.2.2 and no-JS, print, anchor jumps"
+}

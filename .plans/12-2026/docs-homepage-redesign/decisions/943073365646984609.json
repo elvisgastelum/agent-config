@@ -1,0 +1,8 @@
+{
+  "answer": "The workflow downloads a pinned Chrome checked by SHA-256 on the self-hosted runner; the owner adds only its system libraries to the container once, blocking the first browser story; sandbox proven to work, no silent --no-sandbox",
+  "decided_by": "user",
+  "id": 943073365646984609,
+  "question": "How does Chrome get onto the runner? (replaces the earlier ci-chrome install detail)",
+  "topic": "ci-chrome",
+  "why": "docs/ci.md:198 rule; fork PRs have sudo on the runner"
+}

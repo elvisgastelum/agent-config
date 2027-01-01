@@ -1,0 +1,11 @@
+{
+  "detail": "Better search is undefined; body text is not tied to headings (text.go:105-109)",
+  "id": 9,
+  "kind": "gap",
+  "lens": "experience",
+  "recommendation": "Exact first, no typos under 4 letters, one edit otherwise, several headings per page, fixed EN and ES test queries",
+  "resolution": "Settled by the user or by recommendation, see decisions",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Typo tolerance can bury exact results"
+}

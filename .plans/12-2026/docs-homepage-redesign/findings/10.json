@@ -1,0 +1,11 @@
+{
+  "detail": "Install tabs: content, default and no-JS behavior unspecified (README.md:83-92)",
+  "id": 10,
+  "kind": "gap",
+  "lens": "experience",
+  "recommendation": "Tabs macOS/Linux, Windows, Homebrew, Scoop; all commands shown without JS; arrow keys; test they match README",
+  "resolution": "Settled by the user or by recommendation, see decisions",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Visitors could not copy the right command"
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "4 px rule conflicts with current CSS: 17px text, 1.65 line height, 5px radii, 3px focus outline (guide.css:27,44,52)",
+  "id": 2,
+  "kind": "red_flag",
+  "lens": "design",
+  "recommendation": "Use 16px text, 24px line height, 4px focus ring; add a CSS test",
+  "resolution": "Settled by the user or by recommendation, see decisions",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Type and focus ring must change"
+}

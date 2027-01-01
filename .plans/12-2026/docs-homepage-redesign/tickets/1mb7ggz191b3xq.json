@@ -1,0 +1,11 @@
+{
+  "done_when": "On wide screens the homepage renders full width without the sidebar and its contents menu opens from a button, while guide pages keep the sidebar, and a test checks both; the navbar on wide screens shows logo, search box style button with the shortcut hint, GitHub link, theme toggle and language links; phones show logo, search icon and menu button, with theme and language inside the menu; keyboard order and visible focus work; without JavaScript the menu and language links work; not shown in print; browser tests pass in en-US and es-MX, light and dark, at 320px and 1280px, with no axe WCAG 2.2 AA violations and no horizontal scroll",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7ggz191b3xq",
+  "kind": "story",
+  "outcome": "Every page has a modern navbar with a prominent search box, usable on phones, and the homepage has a full-width shell ready for its content",
+  "size": "P5",
+  "title": "Navbar with search box button, phone menu and the sidebar-free homepage shell",
+  "touches": "internal/guide/web page shell, header and sidebar menu templates, header and shell CSS, header script and texts, header tests",
+  "tracker_id": null
+}

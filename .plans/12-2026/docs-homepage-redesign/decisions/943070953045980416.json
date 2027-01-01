@@ -1,0 +1,8 @@
+{
+  "answer": "Self-host a web font; relax the CSP and CSS rule only for own font files",
+  "decided_by": "user",
+  "id": 943070953045980416,
+  "question": "Keep the no web font rule?",
+  "topic": "fonts",
+  "why": "More distinctive look; site stays under 1 MB"
+}

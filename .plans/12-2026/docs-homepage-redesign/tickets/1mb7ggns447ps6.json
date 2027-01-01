@@ -1,0 +1,11 @@
+{
+  "done_when": "CSS and JavaScript sources are one file per area, joined in Go into the same guide.css and guide.js (still two scripts); header, sidebar, home, reading, search and footer are separate template files; stub files exist for home, install, hero art, motion, reading and progress; the Go data of the homepage is in its own file, apart from web.go; new part files are picked up without editing web.go; texts are split by area, hero art included; area assertions of web_test.go are in per-area test files; the search script opens the dialog from any element with a data-search attribute; the generated pages differ only in that attribute; agi guide --serve serves the same files; go test ./... passes",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7ggns447ps6",
+  "kind": "story",
+  "outcome": "Later stories each own their files and do not edit shared ones; the site looks and behaves as before",
+  "size": "P5",
+  "title": "Foundation: split the site CSS, script, templates, texts and tests by area",
+  "touches": "internal/guide/web",
+  "tracker_id": null
+}

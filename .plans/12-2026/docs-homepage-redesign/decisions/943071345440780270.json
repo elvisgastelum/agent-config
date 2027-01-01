@@ -1,0 +1,8 @@
+{
+  "answer": "Go-driven headless Chrome tests with an automated axe check in CI",
+  "decided_by": "user",
+  "id": 943071345440780270,
+  "question": "How are motion and accessibility tested?",
+  "topic": "testing",
+  "why": "No Node in a Go repo"
+}

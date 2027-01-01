@@ -1,0 +1,11 @@
+{
+  "detail": "1mb7gh6kr9wnm4: parallax, sticky sections, scroll progress and reveals not in done_when",
+  "id": 25,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "Name each effect with a test that it runs",
+  "resolution": "Each scroll effect is named in done_when with a browser test that it runs",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Could pass without them"
+}

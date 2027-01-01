@@ -1,0 +1,11 @@
+{
+  "detail": "guide.css, guide.js and page.html are shared by every story",
+  "id": 13,
+  "kind": "smell",
+  "lens": "delivery",
+  "recommendation": "Split assets by area in the foundation story, or run stories in sequence",
+  "resolution": "Settled by the user or by recommendation, see decisions",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Parallel work would conflict"
+}

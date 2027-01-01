@@ -1,0 +1,11 @@
+{
+  "detail": "1mb7gghskqxje2: CLAUDE.md requires RIG or IPT branches and a Kaneo PR line, tickets are store only",
+  "id": 24,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "CLAUDE.md exception sets branch name <plan ticket id>/<short-description> and drops Kaneo line and comment",
+  "resolution": "First story adds the CLAUDE.md exception: plan ticket id branches, no Kaneo line or comment",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Agents would use IDs that do not exist"
+}

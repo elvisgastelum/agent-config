@@ -1,0 +1,8 @@
+{
+  "answer": "Explicit variable set only in the ci.yml test job makes Chrome required, elsewhere tests skip; a separate step (not job) with -count=1",
+  "decided_by": "recommendation",
+  "id": 943073365647087732,
+  "question": "How are browser tests required?",
+  "topic": "ci-gate",
+  "why": "release.yml, parity.yml and Windows job also run go test"
+}

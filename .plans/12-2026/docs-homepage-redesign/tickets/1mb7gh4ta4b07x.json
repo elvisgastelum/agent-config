@@ -1,0 +1,11 @@
+{
+  "done_when": "Tabs macOS/Linux, Windows, Homebrew and Scoop, with macOS/Linux first by default; a test checks that the macOS/Linux, Windows and Homebrew commands match README.md and that the two Scoop commands (bucket add, then install) match docs/install.md:153-154; arrow keys move between tabs with correct tab roles; without JavaScript and in print all commands show with their labels; long commands do not widen a 320px page; English and Spanish labels; browser tests pass in both languages and themes with no axe violations",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7gh4ta4b07x",
+  "kind": "story",
+  "outcome": "A visitor copies the right install command for their system",
+  "size": "P3",
+  "title": "Homepage install tabs",
+  "touches": "internal/guide/web install template, CSS, script and texts, install tests",
+  "tracker_id": null
+}

@@ -1,0 +1,11 @@
+{
+  "done_when": "A small first-party script without libraries drives the effects on the homepage only. Each effect has a browser test that it runs: parallax (hero layers have different transform offsets after scrolling); sticky sections (the how-it-works section stays pinned while its steps pass, then releases; a section taller than the screen is not pinned); scroll progress (a bar goes from scaleX 0 at the top to 1 at the end); reveals (a section below the fold animates opacity and transform when it enters and ends fully visible); animated hero art (plays once and ends in under 5 seconds). Only transform and opacity animate; no scroll hijacking; content is visible by default and stays visible without JavaScript, in print and after an anchor jump; with reduced motion the parallax, pinning, reveals and hero animation are off and the progress bar updates without a transition, also when the setting changes while the page is open; observers and listeners are cleaned up; browser tests cover all of this at 320px and 1280px in both themes",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7gh6kr9wnm4",
+  "kind": "story",
+  "outcome": "The homepage has parallax, sticky sections, scroll progress, reveals and an animated hero",
+  "size": "P5",
+  "title": "Homepage scroll effects and animated hero art",
+  "touches": "internal/guide/web motion script and CSS, motion hooks in the home and hero art templates, motion tests",
+  "tracker_id": null
+}

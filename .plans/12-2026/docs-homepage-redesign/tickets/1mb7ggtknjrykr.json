@@ -1,0 +1,11 @@
+{
+  "done_when": "Latin-subset woff2 files of Inter and JetBrains Mono cover the Spanish characters; CSP adds font-src self only and CSS url() is allowed only for the named font files; fallback system fonts show if they fail; agi guide --serve sends the woff2 content type; OFL license files ship with the site and in release archives (.goreleaser.yaml); before any font is added, the size of the English and the Spanish edition is measured and both numbers are written in the PR; the size test (TestSize covers only English today) then builds both languages at full size and fails when either edition, shared files included and EPUB excluded, reaches 2 MB (2,000,000 bytes), or when all woff2 files together are over 150 KB (150,000 bytes); the 150 KB is an estimate, so if the subsets cannot fit, the measured size goes to the user before the limit changes; go test ./... passes",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7ggtknjrykr",
+  "kind": "story",
+  "outcome": "Site and local guide render with the two fonts from their own files, within a stated size",
+  "size": "P3",
+  "title": "Self-host Inter and JetBrains Mono under the strict CSP with licenses and size budgets",
+  "touches": "internal/guide/web fonts, CSP and size tests, internal/guide/serve/handler.go, .goreleaser.yaml",
+  "tracker_id": null
+}
