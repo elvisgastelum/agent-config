@@ -21,6 +21,9 @@ merge gate (RIG-160); nothing is a required check. Job `test`:
   contended and its median drifts past the bound. The step sets
   `AGI_TEST_HOOK_LIMIT: 60ms`, because this runner can exceed 30ms even then;
   everywhere else the bound stays 30ms.
+- The browser tests of the guide website (`internal/guide/browsertest`) with a
+  pinned Chrome, in steps after the hook timing test
+  ([Chrome for the browser tests](#chrome-for-the-browser-tests)).
 - A `make install` / `make uninstall` round trip into a temporary `PREFIX`,
   which also runs `agi --version` and `agent-config --version`.
 - The pure-Go check and the cross-build of every release target (RIG-158).
@@ -280,7 +283,7 @@ pct exec 116 -- bash -c "cd /home/runner/$dir && ./svc.sh install runner && ./sv
 
 ### Chrome libraries on the PR runner
 
-The browser tests of the guide website will run a downloaded Chrome on the PR
+The browser tests of the guide website run a downloaded Chrome on the PR
 runner, with its sandbox on. The owner installed its shared libraries once, on
 2026-12-31, from the `deb.deps` file of
 [Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/).
@@ -329,6 +332,41 @@ libxcomposite1 libxcursor1 libxdamage1 libxdmcp6 libxext6 libxfixes3 libxi6
 libxinerama1 libxkbcommon0 libxrandr2 libxrender1 libxshmfence1 libz3-4
 mesa-libgallium shared-mime-info xdg-utils xkb-data
 ```
+
+### Chrome for the browser tests
+
+`ci.yml` job `test` pins Chrome for Testing to version 159.0.8154.112
+(`CHROME_VERSION`) and to its SHA-256 (`CHROME_SHA256`). The step "Download
+Chrome" downloads the linux64 zip into the job's temporary folder on each run,
+and checks it with SHA-256 before it is unpacked. Google publishes no SHA-256 for
+the zip, so the value was computed from the download, whose MD5 matched the
+`x-goog-hash` header of the storage server.
+
+To update Chrome:
+
+1. Take the version of the `Stable` channel from
+   `last-known-good-versions-with-downloads.json` on the Chrome for Testing page.
+2. Download the `linux64` zip of that version. Compare its MD5 (base64) with the
+   `x-goog-hash` header of the storage server, and run `sha256sum` on it.
+3. Change `CHROME_VERSION` and `CHROME_SHA256` in `ci.yml`, and the version in
+   this section.
+4. Compare `chrome-linux64/deb.deps` in the zip with the libraries installed on
+   the runner, and install any that are missing as in the section above.
+
+`AGI_TEST_CHROME` makes Chrome required. It is set only in the step "Browser
+tests". Without it, the tests use a Chrome on `PATH` and skip when there is none
+or it does not start. That is the case for local runs, `release.yml`,
+`parity.yml` and the `windows` job. To run the tests locally:
+
+```sh
+AGI_TEST_CHROME=/path/to/chrome go test -count=1 ./internal/guide/browsertest
+```
+
+The sandbox stays on. If Chrome's sandbox cannot start, the step fails with
+Chrome's own error; no test or workflow may skip it with a flag.
+
+The axe-core script (4.14.1, MPL-2.0) is in
+`internal/guide/browsertest/testdata/axe`. Only the tests use it.
 
 ### PR runner upkeep
 
