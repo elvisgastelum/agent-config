@@ -1,0 +1,10 @@
+{
+  "field": "last_seen_at",
+  "key": {
+    "session_id": "thread:delegated-task:command%3Amcp%3A988c5cc7-3edf-44f5-8073-198c0e239ac0%3Adelegate-task%3A96936e59-bc9d-4e89-9b97-f7daf9e08378",
+    "ticket_id": "1mb7ggns447ps6"
+  },
+  "table": "ticket_sessions",
+  "time": "2027-01-01T04:01:16.336Z",
+  "value": "2027-01-01 04:01:16"
+}
