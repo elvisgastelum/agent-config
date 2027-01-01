@@ -51,7 +51,7 @@ func init() {
 // refuseDelegateFlags refuses the flags delegate does not take (NOT_FOR_DELEGATE of cli.ts).
 func refuseDelegateFlags(v flagValues) error {
 	notForDelegate := slices.Concat(app.CatalogOnlyFlags(), fixOnlyFlags, ladderOnlyFlags, updateOnlyFlags,
-		productsFlags, companyFlags, []string{"yes", "dry-run", "force"})
+		productsFlags, companyFlags, []string{app.RemovedReviewFlag, "yes", "dry-run", "force"})
 	if g, ok := v.firstGiven(notForDelegate...); ok {
 		return usageErrorf("--%s does not apply to %s", g, typedName("delegate"))
 	}

@@ -1,0 +1,11 @@
+{
+  "done_when": "A test shows the order cover, introduction, contents, pages; every link of the introduction leads to a page in both languages; EPUBCheck finds no error",
+  "epic_id": "E2",
+  "id": "1mb78gyt5kkytc",
+  "kind": "story",
+  "outcome": "The first pages of the EPUB are the cover, an introduction and the contents, in both languages",
+  "size": "P1",
+  "title": "The EPUB opens like a book",
+  "touches": "internal/guide/epub, docs/guide.md, CHANGELOG.md",
+  "tracker_id": null
+}

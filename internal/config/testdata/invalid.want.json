@@ -72,14 +72,6 @@
       }
     }
   },
-  "reviewTiers": {
-    "review-risk": "balanced",
-    "review-resilience": "balanced",
-    "review-readability": "fast",
-    "review-reliability": "balanced",
-    "review-refuter": "deep",
-    "review-unknown": "fast"
-  },
   "minLines": 350,
   "catalog": [
     {

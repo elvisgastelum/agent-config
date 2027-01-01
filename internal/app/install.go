@@ -32,7 +32,10 @@ func usageErrorf(format string, args ...any) error {
 
 // LadderFlags are the flags that configure the model ladder, so they only apply to
 // `install model-ladder` or a bare install.
-var LadderFlags = []string{"component", "model", "effort", "review", "min-lines"}
+var LadderFlags = []string{"component", "model", "effort", "min-lines"}
+
+// RemovedReviewFlag set the models of other review agents; it is still parsed, to be refused.
+const RemovedReviewFlag = "review"
 
 // SettingFlags set an item's settings, so they only apply to install.
 func SettingFlags() []string { return append([]string{"url", "tracking"}, design.Flags()...) }
@@ -44,6 +47,9 @@ func CatalogOnlyFlags() []string { return append([]string{"project"}, SettingFla
 // the ladder flags on any other item. given is the flag names passed, in the order the caller
 // reports them; the first offending one is named.
 func CheckCatalogFlags(given []string, itemID string, uninstall bool) error {
+	if slices.Contains(given, RemovedReviewFlag) {
+		return usageErrorf("--%s was removed: agi no longer sets the models of other review agents", RemovedReviewFlag)
+	}
 	if g, ok := firstIn(given, CatalogOnlyFlags()); ok {
 		setting := slices.Contains(SettingFlags(), g)
 		if itemID == "" || (setting && uninstall) {
@@ -78,8 +84,6 @@ type LadderOptions struct {
 	Models []string
 	// Efforts are "<runtime>:<tier>=low|medium|high" assignments.
 	Efforts []string
-	// Reviews are "<review-lens>=<tier>" assignments.
-	Reviews []string
 	// MinLines is the read guard threshold, a positive whole number; nil leaves it alone.
 	MinLines *string
 }
@@ -87,10 +91,10 @@ type LadderOptions struct {
 // IsZero reports whether o changes nothing.
 func (o LadderOptions) IsZero() bool {
 	return len(o.Components) == 0 && len(o.Models) == 0 && len(o.Efforts) == 0 &&
-		len(o.Reviews) == 0 && o.MinLines == nil
+		o.MinLines == nil
 }
 
-// ApplyLadder applies the ladder options (parts, models, review rungs, read guard) to cfg,
+// ApplyLadder applies the ladder options (parts, models, read guard) to cfg,
 // checking them in that order. On a refusal cfg may hold the changes made before it.
 func ApplyLadder(cfg *config.Config, o LadderOptions) error {
 	if len(o.Components) > 0 {
@@ -121,19 +125,6 @@ func ApplyLadder(cfg *config.Config, o LadderOptions) error {
 		}
 		SetTier(cfg, tiers.Runtime(left), tiers.Tier(tier), func(m *tiers.TierModel) { m.Effort = tiers.Effort(value) })
 	}
-	for _, raw := range o.Reviews {
-		left, _, value, err := parseAssign(raw, "--review")
-		if err != nil {
-			return err
-		}
-		if !tiers.IsReviewLens(left) || !tiers.IsTier(value) {
-			return usageErrorf("--review expects <review-lens>=<tier>, got %q", raw)
-		}
-		if cfg.ReviewTiers == nil {
-			cfg.ReviewTiers = map[tiers.ReviewLens]tiers.Tier{}
-		}
-		cfg.ReviewTiers[tiers.ReviewLens(left)] = tiers.Tier(value)
-	}
 	if o.MinLines != nil {
 		n, ok := PositiveInt(*o.MinLines)
 		if !ok {
@@ -160,15 +151,13 @@ func SetTier(cfg *config.Config, rt tiers.Runtime, tier tiers.Tier, set func(*ti
 // ResetLadder puts the ladder settings of cfg back to their defaults and keeps the catalog.
 //
 // The ladder settings are the top-level config fields only the model-ladder item reads:
-// components, tiers (models and efforts per runtime), reviewTiers and minLines. They become
-// what config.Default holds. cfg.Catalog is kept as is, including a model-ladder entry with its
+// components, tiers (models and efforts per runtime) and minLines. They become what config.Default holds. cfg.Catalog is kept as is, including a model-ladder entry with its
 // runtimes, and so is the manifest: ResetLadder neither uninstalls nor forgets anything.
 // Applying the configuration afterwards rewrites the installed ladder files from the defaults.
 func ResetLadder(cfg *config.Config) {
 	d := config.Default()
 	cfg.Components = d.Components
 	cfg.Tiers = d.Tiers
-	cfg.ReviewTiers = d.ReviewTiers
 	cfg.MinLines = d.MinLines
 }
 
@@ -423,6 +412,10 @@ func (o InstallOptions) warn(s string) {
 // The id of a retired item that became a mode of another one installs what it always did, in an entry of that item with
 // MigratedFrom set. So it refuses a scope with another mode, and writes no setting into a project.
 func (a *App) SaveEntry(cfg *config.Config, id string, o InstallOptions) (config.Entry, error) {
+	// Before the runtimes are resolved, so that it reads the same on a machine without one.
+	if slices.Contains(o.Ladder.Components, config.RetiredComponent) {
+		return config.Entry{}, usageErrorf("component %q was removed: agi no longer sets the models of other review agents", config.RetiredComponent)
+	}
 	item, project, err := a.CatalogTarget(id, o.Project, false)
 	if err != nil {
 		return config.Entry{}, err

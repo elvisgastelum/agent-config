@@ -168,6 +168,11 @@ func TestKaneoMigrationInAProjectAlone(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			b := newGuidedKaneoBox(t)
 			b.onlyProject()
+			// The start-up re-apply saves a configuration that still has retired names.
+			b.setConfig(func(cfg map[string]any) {
+				cfg["components"] = config.Components
+				delete(cfg, "reviewTiers")
+			})
 			// An agent on the PATH is no reason to add the guide either.
 			bin := t.TempDir()
 			if err := os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\n"), 0o755); err != nil {

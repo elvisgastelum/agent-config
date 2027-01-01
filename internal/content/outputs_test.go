@@ -156,6 +156,15 @@ func TestReviewByRiskText(t *testing.T) {
 	}
 }
 
+// TestLadderSkillNamesNoGentleAI checks every runtime, including those no golden records.
+func TestLadderSkillNamesNoGentleAI(t *testing.T) {
+	for _, rt := range tiers.Runtimes {
+		if strings.Contains(strings.ToLower(SkillMarkdown(rt, Models{}, 350)), "gentle") {
+			t.Errorf("%s: the ladder skill names Gentle AI", rt)
+		}
+	}
+}
+
 func TestShadowsShared(t *testing.T) {
 	if !shadowsShared("kaneo/team.md.tmpl") {
 		t.Error(`"kaneo/team.md.tmpl" should shadow shared/team.md.tmpl`)

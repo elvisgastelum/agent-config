@@ -1,0 +1,8 @@
+{
+  "done_when": "Every page, question, diagram, command page and item fact of the guide exists in es-MX; the website links each page to the same page in the other language; agi guide --serve and --epub take --lang; a test fails when an English page or text changes and its Spanish one does not, unless it is marked as outdated, and then readers see a note with a link to the English page; EPUBCheck reports no error for both files; go test ./... passes.",
+  "goal": "People read the whole guide in en-US or es-MX: the website, the EPUB and agi guide --serve.",
+  "id": "E2",
+  "position": 2,
+  "title": "Epic: the guide for people in Spanish",
+  "tracker_id": null
+}

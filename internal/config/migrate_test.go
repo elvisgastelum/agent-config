@@ -47,7 +47,6 @@ func TestMigrateClaude56Defaults(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			c := withModel(tt.rt, tt.tier, tt.model)
 			effort := c.Tiers[tt.rt][tt.tier].Effort
-			reviews := maps.Clone(c.ReviewTiers)
 			if got := MigrateClaude56Defaults(&c); got != tt.changed {
 				t.Errorf("changed = %v, want %v", got, tt.changed)
 			}
@@ -57,9 +56,6 @@ func TestMigrateClaude56Defaults(t *testing.T) {
 			}
 			if MigrateClaude56Defaults(&c) {
 				t.Error("second call reported a change")
-			}
-			if !reflect.DeepEqual(c.ReviewTiers, reviews) {
-				t.Error("ReviewTiers changed")
 			}
 		})
 	}

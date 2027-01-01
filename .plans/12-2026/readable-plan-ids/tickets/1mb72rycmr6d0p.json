@@ -1,0 +1,11 @@
+{
+  "done_when": "Tests cover new and old ids, letter case, archived plans, the plan repo, --json, the exit codes and the three guards.",
+  "epic_id": "E1",
+  "id": "1mb72rycmr6d0p",
+  "kind": "story",
+  "outcome": "One command finds a record by its id in every plan known here.",
+  "size": "P3",
+  "title": "agi run find",
+  "touches": "internal/planstore/find.go, internal/cli/find.go, internal/commands/table.go",
+  "tracker_id": null
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "They work as an index: one command finds the record of an id in any plan, so a text, a branch or a chat can refer back to it.",
+  "decided_by": "user",
+  "id": 943065473746045957,
+  "question": "What else should the ids do?",
+  "topic": "id lookup",
+  "why": "User request on 2026-12-31."
+}

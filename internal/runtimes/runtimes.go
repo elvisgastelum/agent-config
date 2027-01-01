@@ -1,6 +1,6 @@
 // Package runtimes turns the saved configuration into the file operations of the model
-// ladder for each runtime: ladder agents, routing skill, instructions block, read guard and
-// review models. It ports src/runtimes.ts of the 0.26.0 CLI and registers the "model-ladder"
+// ladder for each runtime: ladder agents, routing skill, instructions block and read guard.
+// It ports src/runtimes.ts of the 0.26.0 CLI and registers the "model-ladder"
 // catalog item (src/catalog.ts modelLadder).
 //
 // The read-guard component deviates from TypeScript by decision (docs/windows.md, "Hook shell,
@@ -25,10 +25,10 @@ import (
 
 // Components says which components mean something for each runtime (RUNTIME_COMPONENTS).
 var Components = map[tiers.Runtime][]string{
-	tiers.Claude:   {"agents", "skill", "instructions", "read-guard", "review-models"},
-	tiers.OpenCode: {"agents", "skill", "instructions", "review-models"},
+	tiers.Claude:   {"agents", "skill", "instructions", "read-guard"},
+	tiers.OpenCode: {"agents", "skill", "instructions"},
 	tiers.Codex:    {"agents", "skill", "instructions"},
-	tiers.Pi:       {"agents", "skill", "instructions", "review-models"},
+	tiers.Pi:       {"agents", "skill", "instructions"},
 }
 
 // Item is the model ladder catalog item. Its parts, rungs and models are the top-level ladder
@@ -36,7 +36,7 @@ var Components = map[tiers.Runtime][]string{
 var Item = catalog.Item{
 	ID:          config.LadderItem,
 	Title:       "Model ladder",
-	Description: "Route reads and edits to the cheapest capable model (fast → balanced → deep): ladder agents, skill, instructions, read guard, review models.",
+	Description: "Route reads and edits to the cheapest capable model (fast → balanced → deep): ladder agents, skill, instructions, read guard.",
 	WhenToUse:   "work reads many files, or has edits a cheaper agent can do",
 	UserOnly:    true,
 	Ops:         Ops,
@@ -133,9 +133,6 @@ func Ops(ctx catalog.Context, _ config.Entry, runtime tiers.Runtime) []manifest.
 	}
 	if has("read-guard") && runtime == tiers.Claude {
 		out = append(out, readGuardOps(ctx)...)
-	}
-	if has("review-models") {
-		out = append(out, reviewOps(ctx, runtime)...)
 	}
 	return out
 }

@@ -24,7 +24,7 @@ var claude56Moves = map[tiers.Runtime]map[string]string{
 
 // MigrateClaude56Defaults moves the saved 5.5 sonnet and opus model ids to their 5.6
 // successors on the Claude, OpenCode and Pi runtimes, matching the exact id on any tier.
-// Efforts, haiku, Codex, custom ids and review tiers stay as they are. It reports whether
+// Efforts, haiku, Codex and custom ids stay as they are. It reports whether
 // anything changed. It does no I/O and never mutates a TierMap another Config may share.
 func MigrateClaude56Defaults(c *Config) bool {
 	changed := false

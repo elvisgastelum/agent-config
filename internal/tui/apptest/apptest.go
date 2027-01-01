@@ -215,9 +215,13 @@ func DiffIn(t testing.TB, env golden.Env, group, scenario, step string) []string
 		produced[name] = readOptional(t, p)
 	}
 	norm := normalizer(t, env, produced["config.json"], produced["manifest.json"])
+	rule, err := golden.ReviewModelsRule(filepath.Join(repo, "testdata", "golden", group, "_blobs"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	var out []string
 	for _, name := range []string{"config.json", "manifest.json"} {
-		want := readOptional(t, filepath.Join(stepDir, name))
+		want := rule(readOptional(t, filepath.Join(stepDir, name)))
 		got := norm.Text(produced[name])
 		if want == got {
 			continue

@@ -1,5 +1,5 @@
 // Package ladder is the model ladder flow of the agi app, ladderFlow in TS src/tui.ts at
-// 0.26: pick the agents, the parts, the models per rung, the review rungs and the read guard,
+// 0.26: pick the agents, the parts, the models per rung and the read guard,
 // review the plan and apply it. It drives internal/app only.
 //
 // The Catalog flow opens it for the model-ladder item through tuicatalog.LadderFlow, which
@@ -27,11 +27,10 @@ func init() { tuicatalog.LadderFlow = Open }
 
 // ComponentLabels names each ladder part, COMPONENT_LABELS in TS src/ops.ts.
 var ComponentLabels = map[string]string{
-	"agents":        "Ladder agents (read + edit on fast, balanced, deep)",
-	"skill":         "Routing skill (when to delegate, how to climb)",
-	"instructions":  "Always-on instructions block (CLAUDE.md / AGENTS.md)",
-	"read-guard":    "Read guard hook: blocks full reads of large files (Claude Code)",
-	"review-models": "Gentle AI review agents on ladder models",
+	"agents":       "Ladder agents (read + edit on fast, balanced, deep)",
+	"skill":        "Routing skill (when to delegate, how to climb)",
+	"instructions": "Always-on instructions block (CLAUDE.md / AGENTS.md)",
+	"read-guard":   "Read guard hook: blocks full reads of large files (Claude Code)",
 }
 
 // Messages the flow reports after quit, from TS src/tui.ts applyWithConfirm.
@@ -50,8 +49,6 @@ const (
 	stModels
 	stTierModel
 	stTierEffort
-	stReviews
-	stLens
 	stMinLines
 	stConfirm
 	stDone
@@ -63,10 +60,10 @@ type state struct {
 	stage    stage
 	cfg      config.Config
 	runtimes []tiers.Runtime
-	// rt and tier walk the custom models; lens walks the custom review rungs.
-	rt, tier, lens int
-	prompt         *prompt
-	plan           app.Plan
+	// rt and tier walk the custom models.
+	rt, tier int
+	prompt   *prompt
+	plan     app.Plan
 	// title and lines are the closing view.
 	title string
 	lines []string
@@ -196,23 +193,6 @@ func (f *Flow) answer() {
 			return
 		}
 		f.ask(stTierModel, f.tierModelPrompt())
-	case stReviews:
-		if p.value() == "custom" {
-			s.lens = 0
-			f.ask(stLens, f.lensPrompt())
-			return
-		}
-		f.afterReviews()
-	case stLens:
-		if s.cfg.ReviewTiers == nil {
-			s.cfg.ReviewTiers = map[tiers.ReviewLens]tiers.Tier{}
-		}
-		s.cfg.ReviewTiers[tiers.ReviewLenses[s.lens]] = tiers.Tier(p.value())
-		if s.lens++; s.lens == len(tiers.ReviewLenses) {
-			f.afterReviews()
-			return
-		}
-		f.ask(stLens, f.lensPrompt())
 	case stMinLines:
 		n, _ := strconv.Atoi(p.value())
 		s.cfg.MinLines = n
@@ -231,14 +211,6 @@ func (f *Flow) ask(st stage, p *prompt) {
 }
 
 func (f *Flow) afterModels() {
-	if slices.Contains(f.cur.cfg.Components, "review-models") {
-		f.ask(stReviews, f.reviewsPrompt())
-		return
-	}
-	f.afterReviews()
-}
-
-func (f *Flow) afterReviews() {
 	if slices.Contains(f.cur.cfg.Components, "read-guard") && slices.Contains(f.cur.runtimes, tiers.Claude) {
 		f.ask(stMinLines, newText("Read guard: block whole reads of files with at least how many lines?", "",
 			strconv.Itoa(f.cur.cfg.MinLines), validMinLines))
@@ -422,26 +394,6 @@ func (f *Flow) tierEffortPrompt() *prompt {
 	return p
 }
 
-func (f *Flow) reviewsPrompt() *prompt {
-	var sums []string
-	for _, l := range tiers.ReviewLenses {
-		sums = append(sums, fmt.Sprintf("%s: %s", strings.Replace(string(l), "review-", "", 1), f.cur.cfg.ReviewTiers[l]))
-	}
-	return newSelect("Gentle AI review agents: which rung runs each lens?", []option{
-		{value: "keep", label: "Keep", hint: strings.Join(sums, ", ")},
-		{value: "custom", label: "Customize per lens"},
-	}, "keep")
-}
-
-func (f *Flow) lensPrompt() *prompt {
-	l := tiers.ReviewLenses[f.cur.lens]
-	var opts []option
-	for _, t := range tiers.Tiers {
-		opts = append(opts, option{value: string(t), label: string(t), hint: tiers.TierLabels[t]})
-	}
-	return newSelect(string(l), opts, string(f.cur.cfg.ReviewTiers[l]))
-}
-
 // cloneConfig copies cfg deeply, so a saved state is not changed by later answers.
 func cloneConfig(cfg config.Config) config.Config {
 	out := cfg
@@ -453,10 +405,6 @@ func cloneConfig(cfg config.Config) config.Config {
 			c[t] = m
 		}
 		out.Tiers[r] = c
-	}
-	out.ReviewTiers = make(map[tiers.ReviewLens]tiers.Tier, len(cfg.ReviewTiers))
-	for l, t := range cfg.ReviewTiers {
-		out.ReviewTiers[l] = t
 	}
 	out.Catalog = make([]config.Entry, len(cfg.Catalog))
 	for i, e := range cfg.Catalog {

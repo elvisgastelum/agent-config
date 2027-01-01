@@ -123,7 +123,3 @@ Ladder agents never delegate. When part of a task belongs to another agent, its 
 2. Climb one rung when the reply is `partial` or `escalate`, when verification fails, or when the answer contradicts evidence you already hold. Pass the previous reply's summary, never file contents.
 3. When **deep** fails, stop delegating and do it yourself with what the attempts taught you.
 4. Do not climb for speed. A wrong cheap answer that you then verify still costs less than starting high.
-
-## Gentle AI reviews
-
-Gentle AI review agents (`review-risk`, `review-resilience`, `review-readability`, `review-reliability`, `review-refuter`) run on the rungs agent-config assigned them. The review lifecycle stays Gentle AI's: never relaunch a lens on another model yourself, and follow only the transitions the review returns. A bounded review correction is an edit like any other: hand the frozen finding as the spec to a ladder edit agent and verify it yourself before capturing the result.

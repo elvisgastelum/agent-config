@@ -1,0 +1,11 @@
+{
+  "done_when": "The skill goldens, the docs check and the guide tests pass.",
+  "epic_id": "E1",
+  "id": "1mb72rye9pt1t2",
+  "kind": "story",
+  "outcome": "Skills, docs and both languages of the guide show the new ids and the find command.",
+  "size": "P3",
+  "title": "Skills, docs and guide for the new ids",
+  "touches": "content, docs, internal/guide",
+  "tracker_id": null
+}

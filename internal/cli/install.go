@@ -285,7 +285,6 @@ func ladderOptions(v flagValues) app.LadderOptions {
 		Components: v.list("component"),
 		Models:     v.list("model"),
 		Efforts:    v.list("effort"),
-		Reviews:    v.list("review"),
 	}
 	if v.has("min-lines") {
 		n := v.str("min-lines")
