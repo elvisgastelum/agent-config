@@ -1,0 +1,22 @@
+/* The ways to install: all of them in a list, or with JavaScript one at a time behind tabs. */
+/* A long command wraps, so that it never widens the page or scrolls. */
+.install pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.install-way h3 { margin: var(--space-6) 0 var(--space-2); }
+
+.install-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+.install-tabs button { padding: var(--space-2) var(--space-3); border-color: transparent; background: none; color: var(--muted); }
+.install-tabs button:hover { color: var(--text); }
+.install-tabs button[aria-selected="true"] { border-color: var(--border); background: var(--card); color: var(--text); }
+/* A line under the selected tab, which forced colors keep. Each tab has its room, so no size changes. */
+.install-tabs button::after { content: ""; display: block; height: var(--space-1); }
+.install-tabs button[aria-selected="true"]::after { height: 0; border-top: var(--space-1) solid var(--link); }
+
+@media screen {
+  /* The tab says the name. */
+  .install-tabs ~ .install-way h3 { display: none; }
+  .install-tabs ~ .install-way > :last-child { margin-bottom: 0; }
+}
+@media print {
+  .install-tabs { display: none; }
+  .install-way, .install-way[hidden] { display: block; break-inside: avoid; }
+}
