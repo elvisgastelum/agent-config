@@ -129,8 +129,9 @@ func NewPlan(ctx context.Context, info gitroot.Info, o NewOptions) (NewReport, e
 	return NewReport{Plan: p, Prefix: o.Prefix, Gitignore: wrote}, nil
 }
 
-// lockWait is how long lockNew waits for another agi.
-const lockWait = 10 * time.Second
+// lockWait is how long lockNew waits for the other agi, each of which may need some seconds on a slow disk. The system
+// frees the lock of one that ended.
+const lockWait = time.Minute
 
 // newLock is the file in the .plans of the main checkout that lockNew locks. It stays there, and .gitignore has its name.
 const newLock = "new.sqlite.lock"
@@ -144,7 +145,7 @@ func lockNew(plans string) (release func(), err error) {
 	release, err = private.LockWithin(filepath.Join(plans, newLock), lockWait)
 	switch {
 	case errors.Is(err, private.ErrLocked):
-		return nil, fmt.Errorf("another agi has been making a plan for %s; run the command again", lockWait)
+		return nil, errors.New("another agi has been making a plan for a minute; run the command again")
 	case err != nil:
 		return func() {}, nil
 	}
