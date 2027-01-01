@@ -112,9 +112,9 @@ func TestSmoke(t *testing.T) {
 
 func TestThemeButton(t *testing.T) {
 	p := open(t, home, view{})
-	p.run(chromedp.Click("#_theme"))
+	p.run(chromedp.Click("header [data-theme-toggle]"))
 	got := value[[2]string](p,
-		`[document.documentElement.dataset.theme ?? '', document.querySelector('#_theme').getAttribute('aria-pressed')]`)
+		`[document.documentElement.dataset.theme ?? '', document.querySelector('header [data-theme-toggle]').getAttribute('aria-pressed')]`)
 	if got != [2]string{"dark", "true"} {
 		t.Errorf("data-theme and aria-pressed = %q", got)
 	}

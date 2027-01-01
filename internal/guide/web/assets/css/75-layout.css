@@ -1,7 +1,17 @@
+/* The shell: a page column with gutters. On the home page each child of main sits in the page column, and one with
+   the class bleed reaches both edges of the window. A wide guide page has a column for the sidebar and one for the
+   text. */
+@media screen {
+  body { display: grid; grid-template-columns: minmax(var(--space-4), 1fr) [page-start] minmax(0, 80rem) [page-end] minmax(var(--space-4), 1fr); }
+  body > * { grid-column: page; }
+  header, .home main { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+  header > *, .home main > * { grid-column: page; min-width: 0; }
+  .home main { max-width: none; }
+  .home main > .bleed { grid-column: 1 / -1; }
+}
 @media screen and (min-width: 60rem) {
-  body { display: grid; grid-template-columns: 15rem minmax(0, 1fr); column-gap: var(--space-12); }
-  header, footer { grid-column: 1 / -1; }
-  main { grid-column: 2; }
-  #_menu { display: none; }
-  #_nav[popover] { display: block; position: sticky; inset: 0 auto auto 0; align-self: start; width: auto; max-height: 100vh; padding: var(--space-6) 0; border: 0; overflow-y: auto; }
+  body:not(.home) { grid-template-columns: minmax(var(--space-4), 1fr) [page-start] 15rem var(--space-12) [text-start] minmax(0, 62rem) [text-end page-end] minmax(var(--space-4), 1fr); }
+  body:not(.home) main { grid-column: text; }
+  body:not(.home) #_menu, body:not(.home) #_panel .bar, #_panel .tools { display: none; }
+  body:not(.home) #_panel { display: block; position: sticky; grid-column: page-start; inset: 0 auto auto 0; align-self: start; width: auto; height: auto; max-height: 100vh; padding: var(--space-6) 0; border: 0; overflow-y: auto; }
 }

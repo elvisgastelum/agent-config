@@ -16,8 +16,41 @@ func TestHeaderLanguages(t *testing.T) {
 			to, lang, name = rest, "en-US", "English"
 		}
 		found := switches.FindAllStringSubmatch(text, -1)
-		if len(found) != 1 || path.Join(path.Dir(p), found[0][1]) != to || found[0][2] != lang || found[0][3] != lang || found[0][4] != name {
-			t.Errorf("%s: the links to other languages are %q, want one to %s", p, found, to)
+		// One in the navbar and one in the menu.
+		right := len(found) == 2
+		for _, link := range found {
+			right = right && path.Join(path.Dir(p), link[1]) == to && link[2] == lang && link[3] == lang && link[4] == name
+		}
+		if !right {
+			t.Errorf("%s: the links to other languages are %q, want two to %s", p, found, to)
+		}
+	}
+}
+
+// Each page has the menu panel with the contents, the button that opens it, and the tools twice: in the navbar and
+// in the menu. Only the home page of each language is marked as one.
+func TestHeaderShell(t *testing.T) {
+	for p, text := range pagesOf(t, bilingual(t)) {
+		_, panel, _ := strings.Cut(text, `<div id="_panel" popover>`)
+		panel, _, _ = strings.Cut(panel, "<main ")
+		if strings.Count(text, `<div id="_panel" popover>`) != 1 || !strings.Contains(panel, `<nav id="_nav"`) {
+			t.Errorf("%s: want one menu panel with the contents", p)
+		}
+		for want, count := range map[string]int{
+			`popovertarget="_panel">`: 1,
+			`data-theme-toggle`:       2,
+			`<a class="button" href="https://github.com/elvisgastelum/agent-config">`: 2,
+		} {
+			if got := strings.Count(text, want); got != count {
+				t.Errorf("%s: %d of %s, want %d", p, got, want, count)
+			}
+		}
+		body := "<body>"
+		if p == "index.html" || p == "es-MX/index.html" {
+			body = `<body class="home">`
+		}
+		if !strings.Contains(text, body) {
+			t.Errorf("%s: no %s", p, body)
 		}
 	}
 }

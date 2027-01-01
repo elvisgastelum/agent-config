@@ -1,9 +1,7 @@
 * { box-sizing: border-box; }
 
 body {
-  margin: 0 auto;
-  max-width: 68rem;
-  padding: 0 var(--space-4);
+  margin: 0;
   background: var(--page);
   color: var(--text);
   font: var(--font-4)/var(--line-6) var(--family-text);

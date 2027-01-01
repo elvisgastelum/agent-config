@@ -91,6 +91,8 @@
   };
 
   const open = () => {
+    // The dialog gives the focus back on closing, so it must not remember an element in the closed menu.
+    document.querySelector(':popover-open')?.hidePopover();
     if (!dialog.open) dialog.showModal();
     input.select();
     search();

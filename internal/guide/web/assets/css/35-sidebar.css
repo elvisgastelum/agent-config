@@ -1,4 +1,5 @@
-/* The contents: a panel behind a button on a narrow screen, a column on a wide one. */
+/* The menu: a panel at the right edge behind a button. On a wide guide page it is a column with the contents,
+   see 75-layout.css. */
 #_nav ul { list-style: none; margin: 0; padding: 0; }
 #_nav li { margin: 0; }
 #_nav li ul { margin: 0 0 var(--space-3); border-left: 1px solid var(--border); padding-left: var(--space-2); }
@@ -6,16 +7,21 @@
 #_nav a:hover { text-decoration: underline; }
 #_nav a:focus-visible { outline-offset: calc(-1 * var(--ring)); } /* the column cuts off what is outside */
 #_nav a[aria-current] { background: var(--card); color: var(--link); font-weight: 600; }
-#_nav[popover] {
-  inset: 0 auto 0 0;
+#_panel[popover] {
+  inset: 0 0 0 auto;
   width: min(20rem, 85vw);
   height: auto;
   max-height: none;
   margin: 0;
-  padding: var(--space-4);
+  padding: 0 var(--space-4) var(--space-4);
+  scroll-padding-top: var(--space-16);
   border: 0;
-  border-right: 1px solid var(--border);
+  border-left: 1px solid var(--border);
   background: var(--page);
   color: var(--text);
 }
-#_nav::backdrop { background: var(--shade); }
+#_panel::backdrop { background: var(--shade); }
+#_panel .bar { position: sticky; top: 0; display: flex; justify-content: end; padding-block: var(--space-3); background: var(--page); }
+#_panel .tools { margin-bottom: var(--space-4); }
+/* A tap beside the menu only closes it, and does not also follow a link behind it. */
+body:has(#_panel:popover-open) :is(header, main, footer) { pointer-events: none; }
