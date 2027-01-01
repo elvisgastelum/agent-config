@@ -44,8 +44,10 @@ func (p Plan) Changes() []ops.Planned {
 // "kaneo@user"), leaving the other entries alone. Planning a composer also plans the items
 // it composes into. Installed parts the configuration no longer produces plan as removals,
 // except those of a saved entry whose item this version does not have, and those of a runtime
-// this version does not have. An op of the default item that agent-config added itself and
-// that cannot be planned is planned as a skip with the reason, and told in the notes.
+// this version does not have. What the retired ladder component installed is always a removal in a
+// full plan and in one that plans the ladder, whatever the components and runtimes are. An op of
+// the default item that agent-config added itself and that cannot be planned is planned as a skip
+// with the reason, and told in the notes.
 func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 	if only != nil {
 		only = catalog.WithComposed(cfg, only)
@@ -135,10 +137,12 @@ func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 		// The records an item left under its old id belong to the renamed item's entry: planning
 		// that entry, an install or uninstall of it included, retires them.
 		moved := item != catalog.CurrentKey(item) && planned[catalog.CurrentKey(item)]
-		if (!planned[item] && !moved && (only != nil || !retired(item, r.Version))) || wanted[manifest.RecordKey(r)] {
+		// No version installs the retired component any more.
+		dropped := item == manifest.LadderItem && r.Component == config.RetiredComponent
+		if (!planned[item] && !moved && (only != nil || (!dropped && !retired(item, r.Version)))) || wanted[manifest.RecordKey(r)] {
 			continue
 		}
-		if item == manifest.LadderItem &&
+		if item == manifest.LadderItem && !dropped &&
 			(!slices.Contains(ladder, r.Runtime) || !slices.Contains(cfg.Components, r.Component)) {
 			continue
 		}

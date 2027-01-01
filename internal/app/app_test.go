@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
+	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/ops"
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -967,6 +969,172 @@ func TestLadderRecordFilter(t *testing.T) {
 	}
 	if removalsAt(plan, agents) != 0 {
 		t.Errorf("agents record removed though not a component: %+v", plan.Ops)
+	}
+}
+
+// retiredFile is a file that the retired review-models component edited: as it was before, and what
+// the user may have changed the installed values to.
+type retiredFile struct {
+	path, before string
+	ops          []manifest.Op
+}
+
+// retiredFiles is what older versions wrote for rt; with previous false the files had no value.
+func retiredFiles(e *env, rt tiers.Runtime, previous bool) []retiredFile {
+	op := func(kind manifest.Kind, path string) manifest.Op {
+		return manifest.Op{Kind: kind, Runtime: rt, Component: "review-models", Path: path, Label: "review-risk", Item: manifest.LadderItem}
+	}
+	front := func(path string, keys ...string) retiredFile {
+		f := retiredFile{path: path, before: "---\nname: review-risk\n---\nbody\n"}
+		for _, k := range keys {
+			o := op(manifest.KindFrontmatter, path)
+			o.Key, o.FrontmatterValue = k, "installed"
+			f.ops = append(f.ops, o)
+			if previous {
+				f.before = strings.Replace(f.before, "---\nbody", k+": old\n---\nbody", 1)
+			}
+		}
+		return f
+	}
+	set := func(path string, parent []string, keys ...string) retiredFile {
+		f := retiredFile{path: path}
+		var members []string
+		for _, k := range keys {
+			o := op(manifest.KindJSONSet, path)
+			o.Pointer, o.Value, o.RequireParent = append(slices.Clone(parent), k), jsonc.NewString("installed"), true
+			f.ops = append(f.ops, o)
+			if previous {
+				members = append(members, `"`+k+`": "old"`)
+			}
+		}
+		inner := strings.Join(append(members, `"sibling": "keep"`), ", ")
+		for i := len(parent) - 1; i >= 0; i-- {
+			inner = `"` + parent[i] + `": {` + inner + `}`
+		}
+		// Indented as agi writes it, so that an undo can give back the same bytes.
+		var text bytes.Buffer
+		if err := json.Indent(&text, []byte("{"+inner+"}\n"), "", "  "); err != nil {
+			panic(err)
+		}
+		f.before = text.String()
+		return f
+	}
+	p := e.a.Paths()
+	switch rt {
+	case tiers.Claude:
+		return []retiredFile{front(filepath.Join(e.home, ".claude", "agents", "review-risk.md"), "model")}
+	case tiers.OpenCode:
+		return []retiredFile{set(catalog.OpencodeConfigPath(p.OpencodeDir()), []string{"agent", "review-risk"}, "model")}
+	}
+	return []retiredFile{
+		front(filepath.Join(p.PiDir(), "agents", "review-risk.md"), "model", "thinking"),
+		set(filepath.Join(filepath.Dir(p.PiDir()), "gentle-ai", "models.json"), []string{"review-risk"}, "model", "thinking"),
+		set(filepath.Join(p.PiDir(), "subagents.json"), []string{"model_profiles", "review-risk"}, "model", "effort"),
+	}
+}
+
+// installRetired writes the files and applies their ops, so that the records have the real shape.
+func installRetired(t *testing.T, e *env, files []retiredFile) {
+	t.Helper()
+	var planned []ops.Planned
+	for _, f := range files {
+		put(t, f.path, f.before)
+		for _, o := range f.ops {
+			p, err := e.a.Engine.PlanOp(o, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			planned = append(planned, p)
+		}
+	}
+	res, err := e.a.Engine.ApplyPlan(planned)
+	if err != nil || len(res.Errors) != 0 {
+		t.Fatalf("apply: %v %v", err, res.Errors)
+	}
+	for _, f := range files {
+		if read(t, f.path) == f.before {
+			t.Fatalf("%s was not changed", f.path)
+		}
+	}
+}
+
+func retiredRecords(t *testing.T, e *env) int {
+	t.Helper()
+	n := 0
+	for _, r := range records(t, e) {
+		if r.Component == "review-models" {
+			n++
+		}
+	}
+	return n
+}
+
+func TestRetiredLadderRecords(t *testing.T) {
+	for _, rt := range []tiers.Runtime{tiers.Claude, tiers.OpenCode, tiers.Pi} {
+		for _, state := range []string{"restored", "no previous value", "edited", "missing"} {
+			t.Run(string(rt)+" "+state, func(t *testing.T) {
+				e := newEnv(t)
+				files := retiredFiles(e, rt, state != "no previous value")
+				installRetired(t, e, files)
+				want := map[string]string{}
+				for _, f := range files {
+					want[f.path] = f.before
+					switch state {
+					case "edited":
+						want[f.path] = strings.ReplaceAll(read(t, f.path), "installed", "mine")
+						put(t, f.path, want[f.path])
+					case "missing":
+						if err := os.Remove(f.path); err != nil {
+							t.Fatal(err)
+						}
+					}
+				}
+				install(t, e, cfgWith(entry(config.LadderItem, "", rt)), nil)
+				for path, text := range want {
+					if state == "missing" {
+						if exists(path) {
+							t.Errorf("%s was made again", path)
+						}
+					} else if got := read(t, path); got != text {
+						t.Errorf("%s = %q, want %q", path, got, text)
+					}
+				}
+				if n := retiredRecords(t, e); n != 0 {
+					t.Errorf("%d records left", n)
+				}
+			})
+		}
+	}
+
+	claudeLadder := entry(config.LadderItem, "", tiers.Claude)
+	for _, c := range []struct {
+		name   string
+		cfg    config.Config
+		only   []string
+		undone bool
+	}{
+		{"runtime off the ladder", cfgWith(claudeLadder), nil, true},
+		{"no ladder entry", cfgWith(), nil, true},
+		{"partial plan of another item", cfgWith(claudeLadder, entry("fake-skill", "", tiers.Claude)), []string{"fake-skill@user"}, false},
+		{"partial plan of the ladder", cfgWith(claudeLadder), []string{manifest.LadderItem}, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := newEnv(t)
+			files := retiredFiles(e, tiers.OpenCode, true)
+			installRetired(t, e, files)
+			installed, count := read(t, files[0].path), retiredRecords(t, e)
+			install(t, e, c.cfg, c.only)
+			want, left := installed, count
+			if c.undone {
+				want, left = files[0].before, 0
+			}
+			if got := read(t, files[0].path); got != want {
+				t.Errorf("file = %q, want %q", got, want)
+			}
+			if n := retiredRecords(t, e); n != left {
+				t.Errorf("%d records, want %d", n, left)
+			}
+		})
 	}
 }
 

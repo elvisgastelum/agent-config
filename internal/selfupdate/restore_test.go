@@ -966,6 +966,55 @@ func record(t *testing.T, env paths.Paths, item, name, ver string) string {
 	return p
 }
 
+// The restored version may still have the retired review-models component: what it lists stays for
+// its own re-apply to decide.
+func TestRestoreRetiredComponent(t *testing.T) {
+	skipWindows(t)
+	const listing, without = `"skill","review-models"`, `"skill"`
+	for _, tc := range []struct {
+		name, components, version string
+		code                      int
+		stays                     bool
+	}{
+		{"listed, re-apply fails", listing, "0.35.0", 1, true},
+		{"not listed", without, "0.35.0", 1, false},
+		{"written by the restored version", without, "0.34.0", 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := newInstall(t, "0.34.0", ChannelStable)
+			if err := os.WriteFile(in.exe, []byte(reapplyScript("0.34.0", tc.code)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			o := in.options(newWorld(t, &relSpec{version: "0.35.0", script: reapplyScript("0.35.0", 0)}, nil))
+			env := *o.Env
+			seedInstalled(t, env, "0.34.0")
+			cfg := `{"components":[` + tc.components + `],"catalog":[{"item":"model-ladder","runtimes":["claude"]}]}`
+			if err := os.WriteFile(env.ConfigPath(), []byte(cfg), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if res := Run(context.Background(), CheckForUpdate(context.Background(), o), o); res.Err != nil || !res.Updated {
+				t.Fatalf("run = %+v", res)
+			}
+			file := record(t, env, manifest.LadderItem, "review", tc.version)
+			m, err := manifest.Load(env.StatePaths().Manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m.Records[len(m.Records)-1].Component = config.RetiredComponent
+			if err := manifest.Save(env.StatePaths().Manifest, m); err != nil {
+				t.Fatal(err)
+			}
+			o.Current = "0.35.0"
+			if res := (restoreWorld{in: in, env: env}).restore(t, o); res.Err != nil || res.Reapplied != (tc.code == 0) {
+				t.Fatalf("restore = %+v", res)
+			}
+			if got := exists(osFS{}, file); got != tc.stays {
+				t.Errorf("file is there: %v, want %v", got, tc.stays)
+			}
+		})
+	}
+}
+
 // A restore of the same version finds what was installed since by the configuration alone.
 func TestRestoreTheSameVersion(t *testing.T) {
 	skipWindows(t)

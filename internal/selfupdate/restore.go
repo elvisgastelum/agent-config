@@ -219,8 +219,9 @@ func folderMissing(r *manifest.Record) bool {
 }
 
 // listed reports whether r is for an item, runtime and component that cfg lists, also when r still has
-// the old name of the item. The hook shim counts as listed, because only the hooks that remain decide
-// about it.
+// the old name of the item. A record of the retired component counts when cfg names it: the restored
+// version still has it, and only its own re-apply decides. The hook shim counts as listed, because only
+// the hooks that remain decide about it.
 func listed(cfg config.Config, r *manifest.Record) bool {
 	if r.Item == nil || *r.Item == hookcmd.ShimItem {
 		return true
@@ -237,7 +238,8 @@ func listed(cfg config.Config, r *manifest.Record) bool {
 	for _, e := range cfg.Catalog {
 		if is(e.Item, e.Project) {
 			return (r.Runtime == "" || slices.Contains(e.Runtimes, r.Runtime)) &&
-				(e.Item != config.LadderItem || r.Component == "" || slices.Contains(cfg.Components, r.Component))
+				(e.Item != config.LadderItem || r.Component == "" || slices.Contains(cfg.Components, r.Component) ||
+					r.Component == config.RetiredComponent && cfg.ListedRetiredComponent())
 		}
 	}
 	return false

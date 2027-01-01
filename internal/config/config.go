@@ -185,6 +185,9 @@ type Config struct {
 	RepoTracking map[string]string
 	// unknownComponents is the saved component names this binary does not have, kept for saving.
 	unknownComponents []string
+	// retiredComponent and retiredKeys are not saved: the file names the retired component or root
+	// key, which saving drops.
+	retiredComponent, retiredKeys bool
 	// extra is the unknown members of the saved objects, keyed by the object's path ("" is
 	// the root); nil when there is nothing. Copies share it, so it never changes after Parse.
 	extra map[string]extras
@@ -290,11 +293,14 @@ func Parse(data []byte, opts Options) (Config, error) {
 		for _, c := range v.arr {
 			if c.isString() && slices.Contains(Components, c.str) {
 				config.Components = append(config.Components, c.str)
-			} else if c.isString() && c.str != RetiredComponent {
+			} else if c.isString() && c.str == RetiredComponent {
+				config.retiredComponent = true
+			} else if c.isString() {
 				config.unknownComponents = append(config.unknownComponents, c.str)
 			}
 		}
 	}
+	_, config.retiredKeys = raw.get(retiredTiersKey)
 
 	if savedTiers, ok := raw.get("tiers"); ok {
 		for _, runtime := range tiers.Runtimes {
@@ -380,6 +386,12 @@ func Parse(data []byte, opts Options) (Config, error) {
 	config.SettleKaneo()
 	return config, nil
 }
+
+// DroppedRetired reports whether the file has retired names, which saving removes from it.
+func (c Config) DroppedRetired() bool { return c.retiredComponent || c.retiredKeys }
+
+// ListedRetiredComponent reports whether the file lists RetiredComponent.
+func (c Config) ListedRetiredComponent() bool { return c.retiredComponent }
 
 // SettleKaneo makes Kaneo the tracking of the user when the kaneo item was installed for them and they saved none. Another
 // saved tracking stays, and so does MigratedFrom.
