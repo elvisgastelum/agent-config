@@ -1,0 +1,17 @@
+/* Every color, for the light and the dark theme. A test computes the contrast of the texts. */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #14181d);
+  --panel: light-dark(#f2f5f7, #1f252c);
+  --mark: light-dark(#fdeaa8, #55480f);
+  --text: light-dark(#1d242b, #e4e8ec);
+  --muted: light-dark(#55606b, #a6b0ba);
+  --link: light-dark(#0b5a80, #82c8ee);
+  --right: light-dark(#176339, #83d4a4);
+  --wrong: light-dark(#9c2f1b, #f4a895);
+  --line: light-dark(#cfd6dc, #3b444e);
+  --shade: light-dark(#00000066, #000000a6);
+}
+/* The switch. Without it the theme is that of the system. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

@@ -1,0 +1,16 @@
+.quiz { margin-top: 3rem; border-top: 1px solid var(--line); }
+.quiz form { margin-bottom: 2rem; }
+fieldset { min-width: 0; margin: 0 0 0.75rem; padding: 0; border: 0; }
+legend { padding: 0; margin-bottom: 0.4rem; font-weight: 600; }
+label { display: flex; gap: 0.6rem; padding: 0.3rem 0; }
+label input { flex: none; width: 1.1rem; height: 1.1rem; margin: 0.3rem 0; accent-color: var(--link); }
+.result { margin: 0; }
+[data-result] .result { margin: 0.75rem 0; padding: 0.6rem 0.9rem; background: var(--panel); border-left: 3px solid var(--wrong); }
+[data-result="right"] .result { border-color: var(--right); }
+.result strong { color: var(--wrong); }
+[data-result="right"] .result strong { color: var(--right); }
+.js form:not([data-result]) details { display: none; }
+summary { cursor: pointer; color: var(--link); }
+details ul { margin-top: 0.5rem; }
+.score { display: flex; align-items: center; gap: 1rem; font-weight: 600; }
+.score button { font-weight: 400; }

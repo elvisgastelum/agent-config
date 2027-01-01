@@ -1,0 +1,46 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0 auto;
+  max-width: 68rem;
+  padding: 0 1rem;
+  background: var(--page);
+  color: var(--text);
+  font: 1.0625rem/1.65 system-ui, sans-serif;
+  overflow-wrap: break-word;
+}
+
+h1, h2, h3, h4 { line-height: 1.25; margin: 2.25rem 0 0.75rem; text-wrap: balance; }
+h1 { font-size: 2rem; margin-top: 1.5rem; }
+h2 { font-size: 1.4rem; }
+h3 { font-size: 1.125rem; }
+h4 { font-size: 1rem; }
+p, ul, ol, blockquote { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.4rem; }
+li { margin-bottom: 0.3rem; }
+blockquote { padding-left: 1rem; border-left: 3px solid var(--line); }
+hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
+
+a { color: var(--link); text-underline-offset: 0.15em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+
+button, .button, dialog input {
+  font: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--muted);
+  border-radius: 5px;
+  background: var(--page);
+  color: var(--text);
+}
+button { cursor: pointer; }
+.button { display: inline-block; text-decoration: none; }
+button:hover, .button:hover { background: var(--panel); border-color: var(--text); }
+button[aria-pressed="true"] { background: var(--panel); border-color: var(--text); }
+
+html:not(.js) .js-only { display: none; }
+.unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.skip { position: absolute; left: 1rem; top: -4rem; padding: 0.4rem 0.8rem; background: var(--page); z-index: 1; }
+.skip:focus { top: 0.5rem; }

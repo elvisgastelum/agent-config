@@ -1,0 +1,10 @@
+<nav id="_nav" popover aria-label="{{.T.Header.Contents}}">
+<ul>
+{{range .Nav}}<li><a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a>
+{{- with .Pages}}
+<ul>
+{{range .}}<li><a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{template "text" .Title}}</a></li>
+{{end}}</ul>
+{{end}}</li>
+{{end}}</ul>
+</nav>

@@ -1,0 +1,17 @@
+code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 0.9em; }
+:not(pre) > code { padding: 0.1em 0.3em; border-radius: 4px; background: var(--panel); }
+code span { white-space: nowrap; }
+h1 > code, #_nav code, .pages a > code, .turn code { padding: 0; background: none; }
+pre { margin: 0 0 1rem; padding: 0.8rem 1rem; overflow-x: auto; border-radius: 5px; background: var(--panel); line-height: 1.5; }
+pre:has(> .language-output) { background: none; border: 1px solid var(--line); color: var(--muted); }
+/* The button stands beside a short block and below a long one, so it hides no code. */
+.code { display: flex; flex-wrap: wrap; margin-bottom: 1rem; border-radius: 5px; background: var(--panel); }
+.code pre { flex: 1 1 auto; max-width: 100%; margin: 0; }
+.code button { align-self: start; margin: 0.45rem 0.45rem 0.45rem auto; padding: 0.15rem 0.5rem; font-size: 0.8125rem; min-width: 4rem; }
+
+.table { overflow-x: auto; margin-bottom: 1rem; }
+table { border-collapse: collapse; font-size: 0.9375rem; line-height: 1.5; }
+th, td { padding: 0.5rem 0.75rem 0.5rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+
+/* A diagram is drawn for a white page, so it gets one in both themes. */
+main img { display: block; max-width: 100%; height: auto; color-scheme: light; background: #ffffff; border-radius: 5px; }

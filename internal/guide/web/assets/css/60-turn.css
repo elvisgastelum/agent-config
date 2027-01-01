@@ -1,0 +1,5 @@
+.turn { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.turn a { font-weight: 600; text-decoration: none; }
+.turn a:hover { text-decoration: underline; }
+.turn span { display: block; color: var(--muted); font-size: 0.875rem; font-weight: 400; }
+.turn [rel="next"] { margin-left: auto; text-align: right; }

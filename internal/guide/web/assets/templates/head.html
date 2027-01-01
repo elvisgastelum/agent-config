@@ -1,0 +1,14 @@
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="{{plain .Summary}}">
+<title>{{if not .Home}}{{plain .Title}} - {{end}}{{.T.Site}}</title>
+{{range .Languages}}<link rel="alternate" hreflang="{{.Lang}}" href="{{.Href}}">
+{{end -}}
+<link rel="icon" href="{{.Root}}icon.svg">
+<link rel="stylesheet" href="{{.Root}}guide.css">
+<script src="{{.Root}}theme.js"></script>
+<script src="{{.Root}}guide.js" defer></script>
+</head>

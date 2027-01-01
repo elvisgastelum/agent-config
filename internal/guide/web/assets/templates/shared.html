@@ -1,0 +1,5 @@
+{{- define "text"}}{{range parts .}}{{if .Code}}<code>{{.Text}}</code>{{else}}{{.Text}}{{end}}{{end}}{{end -}}
+{{- define "list"}}<ul class="pages">
+{{range .}}<li><a href="{{.Href}}">{{template "text" .Title}}</a> <span>{{template "text" .Summary}}</span></li>
+{{end}}</ul>
+{{end -}}
