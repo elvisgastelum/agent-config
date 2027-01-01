@@ -411,7 +411,7 @@ func TestWorkflowsAllowed(t *testing.T) {
 }
 
 // TestCIWorkflowSelfHosted pins ci.yml to the homelab runner: it runs on
-// every pull request and push to main, next or gueyp, so every job but windows
+// every pull request and push to its push branches, so every job but windows
 // must run on the self-hosted Linux runner and the main test run does not
 // depend on hosted capacity. The windows job runs only on a manual dispatch and
 // is pinned by TestCIWorkflowWindowsJob.
@@ -494,7 +494,7 @@ func TestDispatchWorkflowRunners(t *testing.T) {
 			branches = append(branches, s)
 		}
 		slices.Sort(branches)
-		if want := []string{"gueyp", "main", "next"}; !slices.Equal(branches, want) {
+		if want := []string{"gueyp", "integration/docs-homepage-redesign", "main", "next"}; !slices.Equal(branches, want) {
 			t.Errorf("%s push.branches must be exactly %v, got %v", file, want, branches)
 		}
 	}
