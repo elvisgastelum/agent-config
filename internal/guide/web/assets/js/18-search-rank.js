@@ -130,12 +130,16 @@ const ranker = (() => {
       if (!text) return { results: [], marks: [] };
       // Each pass runs only when the ones before found nothing: so a typo never buries an exact result, nor
       // comes between two of them, also once results are grouped by section.
+      // Without the punctuation around a word, but --dry-run and .plans keep their start, and C++ and C# their end.
+      const trim = (word) => word.replace(/^[^\p{L}\p{N}./~-]+|[^\p{L}\p{N}+#]+$/gu, '');
+      // Such an end is part of the name: split, C++ would be c.
+      const named = (word) => /[+#]$/.test(word);
+      const parts = text.split(/\s+/).flatMap((word) => (named(trim(word)) ? [trim(word)] : split(word)));
       const passes = [
-        // Without the punctuation around a word, but --dry-run and .plans keep their start.
-        () => text.split(/\s+/).map((word) => word.replace(/^[^\p{L}\p{N}./~-]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean).map(exact),
-        () => split(text).map(exact), // without any punctuation
-        () => split(text).map((word) => (fitsSomewhere(word) ? exact(word) : typed(word))),
-        () => split(text).map(typed), // a typo can be a word too, such as form for from
+        () => text.split(/\s+/).map(trim).filter(Boolean).map(exact),
+        () => parts.map(exact), // without any punctuation
+        () => parts.map((word) => (named(word) || fitsSomewhere(word) ? exact(word) : typed(word))),
+        () => parts.map((word) => (named(word) ? exact(word) : typed(word))), // a typo can be a word too, such as form for from
       ];
       let words = [];
       let results = [];

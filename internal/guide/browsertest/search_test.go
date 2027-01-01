@@ -193,6 +193,24 @@ func TestSearchExactBeforeTypos(t *testing.T) {
 	}
 }
 
+// The punctuation that is part of a name stays: without it, each of these would be another word.
+func TestSearchKeptPunctuation(t *testing.T) {
+	p := openSearch(t, home, book.English)
+	for _, pair := range [][2]string{{".plans", "plans"}, {"--help", "help"}} {
+		if kept, bare := search(p, pair[0]).Hrefs, search(p, pair[1]).Hrefs; len(kept) == 0 || slices.Equal(kept, bare) {
+			t.Errorf("%q = %q, want results other than those of %q, %q", pair[0], kept, pair[1], bare)
+		}
+	}
+	if len(search(p, "c").Hrefs) == 0 {
+		t.Fatal("c: no results")
+	}
+	for _, query := range []string{"C++", "C#", "(c++)?"} {
+		if got := search(p, query).Hrefs; len(got) > 0 {
+			t.Errorf("%q: %q, want none", query, got)
+		}
+	}
+}
+
 func TestSearchAnchors(t *testing.T) {
 	for lang, queries := range map[book.Lang][]string{
 		book.English: {"usual mistakes", "guard", "install"},
