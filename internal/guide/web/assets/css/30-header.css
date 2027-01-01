@@ -1,8 +1,8 @@
-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
 .brand { margin-right: auto; color: var(--text); font-weight: 700; text-decoration: none; }
 .brand:hover { text-decoration: underline; }
-.languages { display: flex; gap: 0.5rem; }
+.languages { display: flex; gap: var(--space-2); }
 @media (max-width: 30rem) {
   .brand { width: 100%; }
-  header button, header .button { padding-inline: 0.55rem; }
+  header button, header .button { padding-inline: var(--space-2); }
 }

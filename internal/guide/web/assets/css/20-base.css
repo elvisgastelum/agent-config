@@ -3,44 +3,29 @@
 body {
   margin: 0 auto;
   max-width: 68rem;
-  padding: 0 1rem;
+  padding: 0 var(--space-4);
   background: var(--page);
   color: var(--text);
-  font: 1.0625rem/1.65 system-ui, sans-serif;
+  font: var(--font-4)/var(--line-6) system-ui, sans-serif;
   overflow-wrap: break-word;
 }
 
-h1, h2, h3, h4 { line-height: 1.25; margin: 2.25rem 0 0.75rem; text-wrap: balance; }
-h1 { font-size: 2rem; margin-top: 1.5rem; }
-h2 { font-size: 1.4rem; }
-h3 { font-size: 1.125rem; }
-h4 { font-size: 1rem; }
-p, ul, ol, blockquote { margin: 0 0 1rem; }
-ul, ol { padding-left: 1.4rem; }
-li { margin-bottom: 0.3rem; }
-blockquote { padding-left: 1rem; border-left: 3px solid var(--line); }
-hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
+h1, h2, h3, h4 { margin: var(--space-8) 0 var(--space-3); text-wrap: balance; }
+h1 { margin-top: var(--space-6); font-size: var(--font-8); line-height: var(--line-10); }
+h2 { font-size: var(--font-6); line-height: var(--line-8); }
+h3 { font-size: var(--font-5); line-height: var(--line-7); }
+h4 { font-size: var(--font-4); line-height: var(--line-6); }
+p, ul, ol, blockquote { margin: 0 0 var(--space-4); }
+ul, ol { padding-left: var(--space-6); }
+li { margin-bottom: var(--space-1); }
+blockquote { padding-left: var(--space-4); border-left: var(--space-1) solid var(--border); }
+hr { border: 0; border-top: 1px solid var(--border); margin: var(--space-8) 0; }
 
-a { color: var(--link); text-underline-offset: 0.15em; }
-a:hover { text-decoration-thickness: 2px; }
-:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
-
-button, .button, dialog input {
-  font: inherit;
-  font-size: 0.9375rem;
-  line-height: 1.4;
-  padding: 0.35rem 0.7rem;
-  border: 1px solid var(--muted);
-  border-radius: 5px;
-  background: var(--page);
-  color: var(--text);
-}
-button { cursor: pointer; }
-.button { display: inline-block; text-decoration: none; }
-button:hover, .button:hover { background: var(--panel); border-color: var(--text); }
-button[aria-pressed="true"] { background: var(--panel); border-color: var(--text); }
+a { color: var(--link); text-underline-offset: var(--space-1); }
+a:hover { color: var(--text); }
+:focus-visible { outline: var(--ring) solid var(--link); outline-offset: var(--space-1); }
 
 html:not(.js) .js-only { display: none; }
-.unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-.skip { position: absolute; left: 1rem; top: -4rem; padding: 0.4rem 0.8rem; background: var(--page); z-index: 1; }
-.skip:focus { top: 0.5rem; }
+.unseen { position: absolute; width: var(--space-1); height: var(--space-1); margin: 0; overflow: hidden; clip-path: inset(50%); }
+.skip { position: absolute; left: var(--space-4); top: calc(-1 * var(--space-16)); padding: var(--space-2) var(--space-3); background: var(--page); z-index: 1; }
+.skip:focus { top: var(--space-2); }
