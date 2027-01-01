@@ -164,8 +164,9 @@ func goEra(m *manifest.Manifest) (highest string, ok bool) {
 // for it: two at once would each take the files of the other for the user's own.
 //
 // The re-apply also adds the default item beside what is saved at user scope (see
-// app.AddDefaultItem); the configuration is then saved even when no file changes. A configuration
-// that cannot be written is left as it is, and only the installed files change.
+// app.AddDefaultItem); the configuration is then saved even when no file changes, as it is when it
+// has retired names to drop. A configuration that cannot be written is left as it is, and only the
+// installed files change.
 func Reapply(a *app.App, w io.Writer) error {
 	if _, _, ok, err := reapplyDue(a); !ok || err != nil {
 		return err
@@ -194,7 +195,7 @@ func Reapply(a *app.App, w io.Writer) error {
 	for _, line := range plan.Undecided {
 		_, _ = fmt.Fprintf(w, "agent-config: %s\n", line)
 	}
-	if key == "" && len(plan.Changes()) == 0 {
+	if key == "" && len(plan.Changes()) == 0 && !(cfg.DroppedRetired() && a.CanSaveConfig() == nil) {
 		// Nothing to change: leave the configuration file alone, record the version and bring the
 		// installed records up to date.
 		if err := a.Engine.ConfirmPlan(plan.Ops); err != nil {

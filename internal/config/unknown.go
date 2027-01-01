@@ -91,8 +91,8 @@ func documentExtras(root value) map[string]extras {
 	}
 	keep("", root, func(k string) bool {
 		switch k {
-		// The legacy runtimes list is read into the catalog and not written back.
-		case "version", "components", "tiers", "reviewTiers", "minLines", "catalog", "plans", "kaneoInstances", DesignRootKey, ChannelKey, InboxModeKey, GuideRemovedKey, "runtimes":
+		// The legacy runtimes list is read into the catalog and not written back; the retired key is dropped.
+		case "version", "components", "tiers", retiredTiersKey, "minLines", "catalog", "plans", "kaneoInstances", DesignRootKey, ChannelKey, InboxModeKey, GuideRemovedKey, "runtimes":
 			return true
 		}
 		return false
@@ -108,8 +108,6 @@ func documentExtras(root value) map[string]extras {
 			keep(joinPath(path, string(t)), tm, func(k string) bool { return k == "model" || k == "effort" })
 		}
 	}
-	review, _ := root.get("reviewTiers")
-	keep("reviewTiers", review, func(k string) bool { return tiers.IsReviewLens(k) })
 	plans, _ := root.get("plans")
 	keep("plans", plans, func(k string) bool { return k == "tracking" || k == "kaneo" || isTokenKey(k) })
 	kaneo, _ := plans.get("kaneo")

@@ -4,8 +4,7 @@
     "agents",
     "skill",
     "instructions",
-    "read-guard",
-    "review-models"
+    "read-guard"
   ],
   "tiers": {
     "claude": {
@@ -64,13 +63,6 @@
         "effort": "high"
       }
     }
-  },
-  "reviewTiers": {
-    "review-risk": "balanced",
-    "review-resilience": "balanced",
-    "review-readability": "fast",
-    "review-reliability": "balanced",
-    "review-refuter": "balanced"
   },
   "minLines": 350,
   "catalog": [

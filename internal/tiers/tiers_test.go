@@ -8,17 +8,15 @@ import (
 )
 
 type fixture struct {
-	Runtimes           []Runtime           `json:"runtimes"`
-	Tiers              []Tier              `json:"tiers"`
-	Roles              []Role              `json:"roles"`
-	Efforts            []Effort            `json:"efforts"`
-	ReviewLenses       []ReviewLens        `json:"reviewLenses"`
-	Orchestrator       string              `json:"orchestrator"`
-	RuntimeLabels      map[Runtime]string  `json:"runtimeLabels"`
-	TierLabels         map[Tier]string     `json:"tierLabels"`
-	DefaultTierMaps    map[Runtime]TierMap `json:"defaultTierMaps"`
-	DefaultReviewTiers map[ReviewLens]Tier `json:"defaultReviewTiers"`
-	AgentNames         map[string]string   `json:"agentNames"`
+	Runtimes        []Runtime           `json:"runtimes"`
+	Tiers           []Tier              `json:"tiers"`
+	Roles           []Role              `json:"roles"`
+	Efforts         []Effort            `json:"efforts"`
+	Orchestrator    string              `json:"orchestrator"`
+	RuntimeLabels   map[Runtime]string  `json:"runtimeLabels"`
+	TierLabels      map[Tier]string     `json:"tierLabels"`
+	DefaultTierMaps map[Runtime]TierMap `json:"defaultTierMaps"`
+	AgentNames      map[string]string   `json:"agentNames"`
 }
 
 func TestFixture(t *testing.T) {
@@ -40,11 +38,9 @@ func TestFixture(t *testing.T) {
 	eq("tiers", Tiers, f.Tiers)
 	eq("roles", Roles, f.Roles)
 	eq("efforts", Efforts, f.Efforts)
-	eq("reviewLenses", ReviewLenses, f.ReviewLenses)
 	eq("orchestrator", Orchestrator, f.Orchestrator)
 	eq("runtimeLabels", RuntimeLabels, f.RuntimeLabels)
 	eq("tierLabels", TierLabels, f.TierLabels)
-	eq("defaultReviewTiers", DefaultReviewTiers, f.DefaultReviewTiers)
 
 	if len(f.DefaultTierMaps) != len(Runtimes) {
 		t.Errorf("defaultTierMaps: fixture has %d runtimes, Go has %d", len(f.DefaultTierMaps), len(Runtimes))
@@ -77,7 +73,6 @@ func TestIs(t *testing.T) {
 		{"IsRole", IsRole, "ux", []string{"", "UX", "fast", "reviewer"}},
 		{"IsTier", IsTier, "balanced", []string{"", "Deep", "read", "medium"}},
 		{"IsRuntime", IsRuntime, "pi", []string{"", "Pi", "gemini", "fast"}},
-		{"IsReviewLens", IsReviewLens, "review-refuter", []string{"", "risk", "review-", "review-other"}},
 	}
 	for _, c := range cases {
 		if !c.fn(c.yes) {

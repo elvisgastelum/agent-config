@@ -59,10 +59,10 @@ func TestTomlMultiline(t *testing.T) {
 
 func TestComponents(t *testing.T) {
 	want := map[tiers.Runtime][]string{
-		tiers.Claude:   {"agents", "skill", "instructions", "read-guard", "review-models"},
-		tiers.OpenCode: {"agents", "skill", "instructions", "review-models"},
+		tiers.Claude:   {"agents", "skill", "instructions", "read-guard"},
+		tiers.OpenCode: {"agents", "skill", "instructions"},
 		tiers.Codex:    {"agents", "skill", "instructions"},
-		tiers.Pi:       {"agents", "skill", "instructions", "review-models"},
+		tiers.Pi:       {"agents", "skill", "instructions"},
 	}
 	for rt, comps := range want {
 		if !slices.Equal(runtimes.Components[rt], comps) {
@@ -96,8 +96,8 @@ func TestClaudeOpsOrderAndLabels(t *testing.T) {
 	ctx, home := ctxFor(t, nil)
 	list := opsFor(ctx, tiers.Claude)
 	got := labels(list)
-	// 21 agents + orchestrator, skill, instructions, 2 read-guard ops, 5 review models.
-	if len(got) != 21+1+1+1+2+5 {
+	// 21 agents + orchestrator, skill, instructions, 2 read-guard ops.
+	if len(got) != 21+1+1+1+2 {
 		t.Fatalf("%d ops: %v", len(got), got)
 	}
 	wantHead := []string{
@@ -115,11 +115,6 @@ func TestClaudeOpsOrderAndLabels(t *testing.T) {
 		"block instructions block",
 		"json-hook PreToolUse hook (Read|Bash)",
 		"json-set env AGENT_CONFIG_MIN_LINES=350",
-		"frontmatter review-risk → balanced (claude-sonnet-5-6)",
-		"frontmatter review-resilience → balanced (claude-sonnet-5-6)",
-		"frontmatter review-readability → fast (claude-haiku-5-5)",
-		"frontmatter review-reliability → balanced (claude-sonnet-5-6)",
-		"frontmatter review-refuter → balanced (claude-sonnet-5-6)",
 	}
 	if !slices.Equal(got[21:], tail) {
 		t.Errorf("tail = %v", got[21:])
@@ -177,12 +172,12 @@ func TestMinLinesFlowsIntoOpsAndTexts(t *testing.T) {
 }
 
 func TestComponentFiltering(t *testing.T) {
-	ctx, _ := ctxFor(t, func(c *config.Config) { c.Components = []string{"skill", "read-guard", "review-models"} })
+	ctx, _ := ctxFor(t, func(c *config.Config) { c.Components = []string{"skill", "read-guard"} })
 	if got := labels(opsFor(ctx, tiers.Codex)); !slices.Equal(got, []string{"file skill model-ladder"}) {
 		t.Errorf("codex ops = %v", got)
 	}
 	opencode := opsFor(ctx, tiers.OpenCode)
-	if len(byComponent(opencode, "read-guard")) != 0 || len(byComponent(opencode, "skill")) != 1 || len(byComponent(opencode, "review-models")) != 5 {
+	if len(byComponent(opencode, "read-guard")) != 0 || len(byComponent(opencode, "skill")) != 1 {
 		t.Errorf("opencode ops = %v", labels(opencode))
 	}
 	none, _ := ctxFor(t, func(c *config.Config) { c.Components = []string{} })
@@ -316,95 +311,17 @@ func TestOpencodeConfigPath(t *testing.T) {
 	}
 }
 
-func TestOpencodeReviewOps(t *testing.T) {
-	ctx, home := ctxFor(t, nil)
-	dir := filepath.Join(home, ".config", "opencode")
-	review := byComponent(opsFor(ctx, tiers.OpenCode), "review-models")
-	if len(review) != 5 {
-		t.Fatalf("review ops = %v", labels(review))
-	}
-	op := review[2]
-	if op.Kind != manifest.KindJSONSet || op.Path != filepath.Join(dir, "opencode.json") || !op.RequireParent ||
-		!slices.Equal(op.Pointer, []string{"agent", "review-readability", "model"}) ||
-		op.Value.Str != "anthropic/claude-haiku-5-5" || op.Label != "review-readability → fast (anthropic/claude-haiku-5-5)" {
-		t.Errorf("op = %+v", op)
-	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "opencode.jsonc"), []byte("{}"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	for _, op := range byComponent(opsFor(ctx, tiers.OpenCode), "review-models") {
-		if op.Path != filepath.Join(dir, "opencode.jsonc") {
-			t.Errorf("path = %s", op.Path)
-		}
-	}
-}
-
-func TestReviewModelsWithoutAModel(t *testing.T) {
+func TestAgentsWithoutAModel(t *testing.T) {
 	ctx, _ := ctxFor(t, func(c *config.Config) {
-		for _, rt := range []tiers.Runtime{tiers.Claude, tiers.OpenCode, tiers.Pi} {
-			c.Tiers[rt] = tiers.TierMap{
-				tiers.Fast:     {Effort: tiers.EffortLow},
-				tiers.Balanced: {Effort: tiers.EffortMedium},
-				tiers.Deep:     {Effort: tiers.EffortHigh},
-			}
+		c.Tiers[tiers.Claude] = tiers.TierMap{
+			tiers.Fast:     {Effort: tiers.EffortLow},
+			tiers.Balanced: {Effort: tiers.EffortMedium},
+			tiers.Deep:     {Effort: tiers.EffortHigh},
 		}
 	})
-	for _, rt := range []tiers.Runtime{tiers.Claude, tiers.OpenCode} {
-		if got := byComponent(opsFor(ctx, rt), "review-models"); len(got) != 0 {
-			t.Errorf("%s review ops = %v", rt, labels(got))
-		}
-	}
-	pi := byComponent(opsFor(ctx, tiers.Pi), "review-models")
-	if len(pi) != 5*3 {
-		t.Fatalf("pi review ops = %v", labels(pi))
-	}
-	if pi[0].Label != "review-risk thinking → medium" {
-		t.Errorf("label = %q", pi[0].Label)
-	}
 	agents := byComponent(opsFor(ctx, tiers.Claude), "agents")
 	if strings.Contains(agents[0].Content, "\nmodel:") || agents[0].Label != "ladder-read-fast (session model, low)" {
 		t.Errorf("agent = %.200s / %q", agents[0].Content, agents[0].Label)
-	}
-}
-
-func TestPiReviewOps(t *testing.T) {
-	ctx, home := ctxFor(t, nil)
-	review := byComponent(opsFor(ctx, tiers.Pi), "review-models")
-	if len(review) != 5*6 {
-		t.Fatalf("%d ops", len(review))
-	}
-	pi := filepath.Join(home, ".pi", "agent")
-	models := filepath.Join(home, ".pi", "gentle-ai", "models.json")
-	profiles := filepath.Join(pi, "subagents.json")
-	type want struct {
-		kind          manifest.Kind
-		path          string
-		pointer       []string
-		key, value    string
-		label         string
-		requireParent bool
-	}
-	wants := []want{
-		{manifest.KindFrontmatter, filepath.Join(pi, "agents", "review-risk.md"), nil, "model", "anthropic/claude-sonnet-5-6", "review-risk → balanced (anthropic/claude-sonnet-5-6)", false},
-		{manifest.KindJSONSet, models, []string{"review-risk", "model"}, "", "anthropic/claude-sonnet-5-6", "review-risk → balanced (anthropic/claude-sonnet-5-6) [models.json]", true},
-		{manifest.KindJSONSet, profiles, []string{"model_profiles", "review-risk", "model"}, "", "anthropic/claude-sonnet-5-6", "review-risk → balanced (anthropic/claude-sonnet-5-6) [subagents.json]", true},
-		{manifest.KindFrontmatter, filepath.Join(pi, "agents", "review-risk.md"), nil, "thinking", "medium", "review-risk thinking → medium", false},
-		{manifest.KindJSONSet, models, []string{"review-risk", "thinking"}, "", "medium", "review-risk thinking → medium [models.json]", true},
-		{manifest.KindJSONSet, profiles, []string{"model_profiles", "review-risk", "effort"}, "", "medium", "review-risk effort → medium [subagents.json]", true},
-	}
-	for i, w := range wants {
-		op := review[i]
-		value := op.FrontmatterValue
-		if op.Value != nil {
-			value = op.Value.Str
-		}
-		if op.Kind != w.kind || op.Path != w.path || op.Key != w.key || value != w.value || op.Label != w.label ||
-			op.RequireParent != w.requireParent || !slices.Equal(op.Pointer, w.pointer) || op.Runtime != tiers.Pi || op.Component != "review-models" {
-			t.Errorf("op %d = %+v", i, op)
-		}
 	}
 }
 

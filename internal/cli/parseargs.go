@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/items/design"
 )
 
@@ -28,7 +29,8 @@ func buildGlobalOptions() []globalOption {
 		{name: "component", str: true, multiple: true},
 		{name: "model", str: true, multiple: true},
 		{name: "effort", str: true, multiple: true},
-		{name: "review", str: true, multiple: true},
+		// Removed: still parsed, so that install can say so (app.CheckCatalogFlags).
+		{name: app.RemovedReviewFlag, str: true, multiple: true},
 		{name: "min-lines", str: true},
 		{name: "project", str: true},
 		{name: "url", str: true},
@@ -84,7 +86,7 @@ func registerGlobalFlags(cmd *cobra.Command) {
 			strictBool(fs, o.name, o.short)
 		}
 		if slices.Contains(delegateOnlyFlags, o.name) || slices.Contains(fixOnlyFlags, o.name) ||
-			slices.Contains(updateOnlyFlags, o.name) || o.name == "version" || o.name == "help" {
+			slices.Contains(updateOnlyFlags, o.name) || o.name == app.RemovedReviewFlag || o.name == "version" || o.name == "help" {
 			_ = fs.MarkHidden(o.name)
 		}
 	}

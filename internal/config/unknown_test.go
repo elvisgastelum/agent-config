@@ -107,7 +107,6 @@ func TestUnknownIsKept(t *testing.T) {
 		{"tiers", "martian"},
 		{"tiers", "claude", "warp"},
 		{"tiers", "claude", "fast", "temp"},
-		{"reviewTiers", "review-unknown"},
 		{"plans", "planKey"},
 		{"plans", "kaneo", "kaneoKey"},
 		{"kaneoInstances", 0, "instKey"},
@@ -195,6 +194,26 @@ func TestForgetUnknown(t *testing.T) {
 	}
 }
 
+func TestRetiredNamesAreDropped(t *testing.T) {
+	for _, saved := range []string{`{"review-risk":"deep","review-unknown":"fast"}`, `"deep"`} {
+		cfg, err := Parse([]byte(`{"components":["skill","review-models","later-part"],"reviewTiers":`+saved+`,"laterKey":1}`), DefaultOptions())
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := string(cfg.Marshal())
+		for _, name := range []string{`"skill"`, `"later-part"`, `"laterKey"`} {
+			if !strings.Contains(got, name) {
+				t.Errorf("%s: saved lacks %s:\n%s", saved, name, got)
+			}
+		}
+		for _, name := range []string{"review-models", "reviewTiers", "review-unknown"} {
+			if strings.Contains(got, name) {
+				t.Errorf("%s: saved has %s:\n%s", saved, name, got)
+			}
+		}
+	}
+}
+
 func TestParsePlanSettingsRejectsUnknownKey(t *testing.T) {
 	if _, err := ParsePlanSettings([]byte(`{"kaneo":{"later":1}}`)); err == nil || !strings.Contains(err.Error(), "kaneo.later: unknown field") {
 		t.Errorf("err = %v", err)
@@ -221,5 +240,25 @@ func TestDesignRootAmongPlansAndUnknownKeys(t *testing.T) {
 	cfg.DesignRoot = ""
 	if saved := string(cfg.Marshal()); strings.Contains(saved, DesignRootKey) || !strings.Contains(saved, `"laterKey"`) {
 		t.Errorf("after unsetting design_root:\n%s", saved)
+	}
+}
+
+func TestDroppedRetired(t *testing.T) {
+	for _, c := range []struct {
+		name, source    string
+		dropped, listed bool
+	}{
+		{"component", `{"components":["skill","review-models"]}`, true, true},
+		{"key", `{"reviewTiers":null}`, true, false},
+		{"both", `{"components":["review-models"],"reviewTiers":{"review-risk":"fast"}}`, true, true},
+		{"neither", `{"components":["skill","later-part"]}`, false, false},
+	} {
+		cfg, err := Parse([]byte(c.source), Options{Items: Items})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.DroppedRetired() != c.dropped || cfg.ListedRetiredComponent() != c.listed {
+			t.Errorf("%s: dropped = %v, listed = %v", c.name, cfg.DroppedRetired(), cfg.ListedRetiredComponent())
+		}
 	}
 }

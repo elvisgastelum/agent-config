@@ -494,6 +494,14 @@ func TestFinishUpgradeGoldens(t *testing.T) {
 				if partial = hasTSHookFiles(want); partial {
 					continue
 				}
+				rule, err := golden.ReviewModelsRule(c.blobs)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for k, e := range want {
+					e.sha = rule(e.sha)
+					want[k] = e
+				}
 				if d := unlisted(diffTrees(want, stripScribeActivity(t, h, h.snapshotTree(t))), listed, c.scenario, filepath.Base(u)); len(d) > 0 {
 					t.Errorf("%s after the take-over differs from TypeScript's:\n%s", filepath.Base(u), strings.Join(d, "\n"))
 				}

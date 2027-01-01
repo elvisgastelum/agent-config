@@ -46,8 +46,6 @@ const (
 	OrderInstallLocation = 500
 	// OrderChannel is the unsigned build and channel lines, registered by internal/selfupdate, which reads the receipt.
 	OrderChannel = 550
-	// OrderGentleAI is the gentle-ai line.
-	OrderGentleAI = 600
 	// OrderGitBash is the git bash line; Windows only (RIG-107).
 	OrderGitBash = 650
 	// OrderManagedFiles is the managed files line.
@@ -147,7 +145,7 @@ func (env DoctorEnv) ProjectDirs() []string {
 }
 
 var multiAgentRe = regexp.MustCompile(`(?m)^\s*multi_agent\s*=\s*true`)
-var piSubagentRe = regexp.MustCompile(`subagent|gentle-pi`)
+var piSubagentRe = regexp.MustCompile(`subagent`)
 
 func init() {
 	RegisterCheck(detect.CheckName, OrderHandoff, func(env DoctorEnv) ([]Check, error) {
@@ -199,18 +197,11 @@ func init() {
 			_, err := os.Stat(filepath.Join(dir, "subagents.json"))
 			found = err == nil
 		}
-		detail := "install a Pi subagent extension (for example gentle-pi) so Pi can call ladder agents"
+		detail := "install a Pi subagent extension so Pi can call ladder agents"
 		if found {
 			detail = "subagent support found"
 		}
 		return []Check{{Name: "pi subagents", OK: found, Detail: detail}}, nil
-	})
-	RegisterCheck("gentle-ai", OrderGentleAI, func(env DoctorEnv) ([]Check, error) {
-		detail := "not installed (review-models skips)"
-		if _, err := env.App.lookPath("gentle-ai"); err == nil {
-			detail = "installed (review-models applies)"
-		}
-		return []Check{{Name: "gentle-ai", OK: true, Detail: detail}}, nil
 	})
 	RegisterCheck("managed files", OrderManagedFiles, func(env DoctorEnv) ([]Check, error) {
 		drifted, unknown := 0, 0
@@ -225,7 +216,7 @@ func init() {
 		}
 		detail := "all as installed"
 		if drifted > 0 {
-			detail = fmt.Sprintf("%d changed or missing (often `gentle-ai sync` resetting review models); run `agent-config install` to reapply", drifted)
+			detail = fmt.Sprintf("%d changed or missing; run `agent-config install` to reapply", drifted)
 		}
 		if unknown > 0 {
 			detail += fmt.Sprintf("; %d not checked, installed by a newer version", unknown)

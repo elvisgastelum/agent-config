@@ -153,7 +153,7 @@ func TestGoldenLadder(t *testing.T) {
 			var got, want string
 			switch {
 			case isSkill:
-				got, want = SkillMarkdown(rt, models, cfg.MinLines), text
+				got, want = SkillMarkdown(rt, models, cfg.MinLines), golden.WithoutReviewModels(text)
 				cov.skill[rt] = true
 			case isBlock:
 				begin := textedit.BlockBegin + "\n"

@@ -221,6 +221,10 @@ func (s *sandbox) listed(step, key string) *golden.Entry {
 func (s *sandbox) compare(step, treeFile string) {
 	s.t.Helper()
 	want := s.readTree(treeFile)
+	for k, w := range want {
+		w.text = golden.WithoutReviewModels(w.text)
+		want[k] = w
+	}
 	snap := s.snapshot()
 	texts := make([]string, 0, len(snap)*2)
 	for _, e := range snap {

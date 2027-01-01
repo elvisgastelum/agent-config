@@ -82,10 +82,17 @@ type Options struct {
 	// Windows cross-check uses it to set path separators aside, so its differences list holds
 	// only what is left.
 	Canonical func(key, text string) string
+	// RecordedStdout, when non-nil, rewrites the golden stdout of a step before Canonical, after
+	// Record; cmd is the text of the golden cmd file. The produced stdout is never rewritten.
+	RecordedStdout func(cmd, stdout string) string
 	// TranslateArgs, when non-nil, rewrites the golden cmd args before Run sees them. Replays
 	// against the real CLI set it to tsrename.Args; playback fakes keyed by the recorded args
 	// leave it nil. It never touches recorded output.
 	TranslateArgs func(args []string) []string
+	// WithoutReviewModels cuts the removed review-models feature out of the golden texts before
+	// they are compared (ReviewModelsRule). Replays against the real CLI set it; playback fakes
+	// print the recorded texts and leave it off.
+	WithoutReviewModels bool
 }
 
 // Difference is one place where Go output deviates from the golden.
@@ -697,6 +704,10 @@ func (r *replayer) replayStep(step string) ([]Difference, error) {
 			return nil, fmt.Errorf("record: %w", err)
 		}
 	}
+	if it, ok := golden["stdout"]; ok && r.opts.RecordedStdout != nil {
+		it.text = r.opts.RecordedStdout(cmd, it.text)
+		golden["stdout"] = it
+	}
 	if r.opts.Canonical != nil {
 		for _, m := range []map[string]item{golden, produced} {
 			for k, it := range m {
@@ -704,6 +715,18 @@ func (r *replayer) replayStep(step string) ([]Difference, error) {
 					it.text = r.opts.Canonical(k, it.text)
 					m[k] = it
 				}
+			}
+		}
+	}
+	if r.opts.WithoutReviewModels {
+		rule, err := ReviewModelsRule(r.blobs)
+		if err != nil {
+			return nil, err
+		}
+		for k, it := range golden {
+			if it.hasText() {
+				it.text = rule(it.text)
+				golden[k] = it
 			}
 		}
 	}

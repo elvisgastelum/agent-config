@@ -178,7 +178,7 @@ func TestInstallUsageErrors(t *testing.T) {
 		{"install", "--model", "claude:huge=x"},
 		{"install", "--model", "nonsense"},
 		{"install", "--effort", "claude:fast=max"},
-		{"install", "--review", "review-risk=slow"},
+		{"install", "--review", "review-risk=deep"},
 		{"install", "--min-lines", "0"},
 		{"install", "--component", "bogus"},
 		{"frobnicate"},
@@ -211,6 +211,44 @@ func TestInstallUsageErrors(t *testing.T) {
 	_, errs = runWant(t, 2, "install", "--tier", "fast")
 	if !strings.HasPrefix(errs, "error: --tier only applies to run delegate\n") {
 		t.Errorf("stderr = %q", errs)
+	}
+}
+
+// The removed review flag and component are refused before anything is written.
+func TestInstallRefusesTheRemovedReviewOptions(t *testing.T) {
+	home := sandbox(t)
+	walk := func() []string {
+		var out []string
+		err := filepath.WalkDir(home, func(p string, _ fs.DirEntry, err error) error {
+			out = append(out, p)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	before := walk()
+	flag := "error: --review was removed: agi no longer sets the models of other review agents\n"
+	component := "error: component \"review-models\" was removed: agi no longer sets the models of other review agents\n"
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"install", "--review", "review-risk=deep"}, flag},
+		{[]string{"install", "model-ladder", "--yes", "--runtime", "claude", "--review=review-risk=deep"}, flag},
+		{[]string{"install", "--component=review-models"}, component},
+		{[]string{"install", "model-ladder", "--yes", "--runtime", "claude", "--component=review-models"}, component},
+	} {
+		if _, errs := runWant(t, ExitUsage, c.args...); !strings.HasPrefix(errs, c.want) {
+			t.Errorf("%v: stderr = %q", c.args, errs)
+		}
+		if after := walk(); !slices.Equal(after, before) {
+			t.Errorf("%v: home = %v, want %v", c.args, after, before)
+		}
+	}
+	if help, _ := runWant(t, ExitOK, "install", "--help"); strings.Contains(help, "--review ") {
+		t.Errorf("help has the removed flag:\n%s", help)
 	}
 }
 

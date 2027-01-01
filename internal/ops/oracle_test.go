@@ -556,7 +556,7 @@ func TestMatchesTypeScript(t *testing.T) {
 						t.Fatal(err)
 					}
 					for _, r := range results {
-						got.Undo = append(got.Undo, undoOut{Path: norm(r.Record.Path), Outcome: string(r.Outcome), Note: norm(r.Note)})
+						got.Undo = append(got.Undo, undoOut{Path: norm(r.Record.Path), Outcome: string(r.Outcome), Note: recordedNote(r.Record.Kind, norm(r.Note))})
 					}
 				}
 				got.Tree = snapshotTree(t, home, manifestPath, norm)
@@ -591,6 +591,15 @@ func TestMatchesTypeScript(t *testing.T) {
 			}
 		})
 	}
+}
+
+// recordedNote writes the frontmatter kept-value note as the frozen oracle recorded it. The
+// json-set note reads the same and was recorded that way.
+func recordedNote(kind manifest.Kind, note string) string {
+	if kind == manifest.KindFrontmatter && note == "value changed since install; left as is" {
+		return "value changed since install (gentle-ai sync?); left as is"
+	}
+	return note
 }
 
 // entryInScope mirrors internal/golden: the first segment of the entry path matches the scenario.

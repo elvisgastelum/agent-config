@@ -16,6 +16,19 @@ func TestArgs(t *testing.T) {
 	}
 }
 
+func TestArgsDropsTheRemovedOption(t *testing.T) {
+	in := []string{"install", "--review", "review-risk=deep", "--min-lines", "200"}
+	if got, want := Args(in), []string{"install", "--min-lines", "200"}; !slices.Equal(got, want) {
+		t.Errorf("Args = %v, want %v", got, want)
+	}
+	// Only the recorded pair goes: any other use reaches agi, which refuses it.
+	for _, in := range [][]string{{"--review"}, {"--review", "review-risk=fast"}, {"delegate", "review"}} {
+		if got := Args(in); !slices.Equal(got, in) {
+			t.Errorf("Args(%v) = %v, want it unchanged", in, got)
+		}
+	}
+}
+
 func TestText(t *testing.T) {
 	got := Text("figma-source-of-truth --figma-url")
 	want := "design-source-of-truth --design-url"

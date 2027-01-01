@@ -87,7 +87,7 @@ func (frontmatterHandler) undo(e *Engine, r *manifest.Record, current string, fo
 	}
 	got := textedit.GetFrontmatter(current, key)
 	if (!got.Present || !isString(r.Value, got.Value)) && !force {
-		return UndoResult{Record: r, Outcome: UndoKeptModified, Note: "value changed since install (gentle-ai sync?); left as is"}, nil
+		return UndoResult{Record: r, Outcome: UndoKeptModified, Note: "value changed since install; left as is"}, nil
 	}
 	var prev *string // raw text as found
 	restored := r.Prev != nil && r.Prev.Present

@@ -77,27 +77,25 @@ var (
 		clear, "custom-fast", "enter", "enter",
 		"enter", "down", "enter",
 		clear, "custom-deep", "enter", "enter"}
-	// customReviews sets review-risk to deep.
-	customReviews = []string{"down", "enter", "down", "enter", "enter", "enter", "enter", "enter"}
-	minLines200   = []string{clear, "200", "enter"}
-	confirm       = []string{"enter"}
+	minLines200 = []string{clear, "200", "enter"}
+	confirm     = []string{"enter"}
 )
 
 // unreachable is what the 0.26 TUI cannot set the way the CLI golden has it.
 //
 // The TS TUI writes only the parts the chosen runtimes offer (src/tui.ts ladderFlow: "Install
 // which parts?" lists them and its answer replaces config.components), while the CLI golden
-// keeps all five. The parts a runtime does not offer install nothing for it, so the manifest
+// keeps every part. The parts a runtime does not offer install nothing for it, so the manifest
 // is compared as is.
 //
-// The TUI asks the review rungs only when review-models is offered, and the read guard only
-// with Claude Code; for other runtimes it keeps the saved values. Scenarios that set those
-// with the CLI start from a saved config that holds them, as if set by an earlier install.
+// The TUI asks the read guard only with Claude Code; for other runtimes it keeps the saved
+// value. Scenarios that set it with the CLI start from a saved config that holds it, as if set
+// by an earlier install.
 type unreachable struct {
 	// components is what the TUI writes; nil means it matches the golden.
 	components []string
-	// reviewRisk and minLines are saved before the flow: review-risk=deep, min lines 200.
-	reviewRisk, minLines bool
+	// minLines saves min lines 200 before the flow.
+	minLines bool
 }
 
 var ladderScenarios = []struct {
@@ -105,29 +103,29 @@ var ladderScenarios = []struct {
 	keys []string
 	skip unreachable
 }{
-	{"model-ladder-user-claude", seq(pick(0), keep, keep, keep, keep, confirm), unreachable{}},
-	{"model-ladder-user-claude-existing", seq(keep, keep, keep, keep, keep, confirm), unreachable{}},
+	{"model-ladder-user-claude", seq(pick(0), keep, keep, keep, confirm), unreachable{}},
+	{"model-ladder-user-claude-existing", seq(keep, keep, keep, keep, confirm), unreachable{}},
 	{"model-ladder-user-claude-components",
-		seq(pick(0), []string{"down", "down", " ", "down", " ", "down", " ", "enter"}, keep, confirm), unreachable{}},
-	{"model-ladder-user-claude-custom", seq(pick(0), keep, customModels, customReviews, minLines200, confirm), unreachable{}},
-	{"model-ladder-user-all", seq([]string{"a", "enter"}, keep, keep, keep, keep, confirm), unreachable{}},
-	{"model-ladder-user-opencode", seq(pick(1), keep, keep, keep, confirm),
-		unreachable{components: []string{"agents", "skill", "instructions", "review-models"}}},
+		seq(pick(0), []string{"down", "down", " ", "down", " ", "enter"}, keep, confirm), unreachable{}},
+	{"model-ladder-user-claude-custom", seq(pick(0), keep, customModels, minLines200, confirm), unreachable{}},
+	{"model-ladder-user-all", seq([]string{"a", "enter"}, keep, keep, keep, confirm), unreachable{}},
+	{"model-ladder-user-opencode", seq(pick(1), keep, keep, confirm),
+		unreachable{components: []string{"agents", "skill", "instructions"}}},
 	{"model-ladder-user-opencode-components",
-		seq(pick(1), []string{"down", "down", " ", "down", " ", "enter"}, keep, confirm), unreachable{}},
-	{"model-ladder-user-opencode-custom", seq(pick(1), keep, customModels, customReviews, confirm),
-		unreachable{components: []string{"agents", "skill", "instructions", "review-models"}, minLines: true}},
+		seq(pick(1), []string{"down", "down", " ", "enter"}, keep, confirm), unreachable{}},
+	{"model-ladder-user-opencode-custom", seq(pick(1), keep, customModels, confirm),
+		unreachable{components: []string{"agents", "skill", "instructions"}, minLines: true}},
 	{"model-ladder-user-codex", seq(pick(2), keep, keep, confirm),
 		unreachable{components: []string{"agents", "skill", "instructions"}}},
 	{"model-ladder-user-codex-components", seq(pick(2), []string{"down", "down", " ", "enter"}, keep, confirm), unreachable{}},
 	{"model-ladder-user-codex-custom", seq(pick(2), keep, customModels, confirm),
-		unreachable{components: []string{"agents", "skill", "instructions"}, reviewRisk: true, minLines: true}},
-	{"model-ladder-user-pi", seq(pick(3), keep, keep, keep, confirm),
-		unreachable{components: []string{"agents", "skill", "instructions", "review-models"}}},
+		unreachable{components: []string{"agents", "skill", "instructions"}, minLines: true}},
+	{"model-ladder-user-pi", seq(pick(3), keep, keep, confirm),
+		unreachable{components: []string{"agents", "skill", "instructions"}}},
 	{"model-ladder-user-pi-components",
-		seq(pick(3), []string{"down", "down", " ", "down", " ", "enter"}, keep, confirm), unreachable{}},
-	{"model-ladder-user-pi-custom", seq(pick(3), keep, customModels, customReviews, confirm),
-		unreachable{components: []string{"agents", "skill", "instructions", "review-models"}, minLines: true}},
+		seq(pick(3), []string{"down", "down", " ", "enter"}, keep, confirm), unreachable{}},
+	{"model-ladder-user-pi-custom", seq(pick(3), keep, customModels, confirm),
+		unreachable{components: []string{"agents", "skill", "instructions"}, minLines: true}},
 }
 
 // TestLadderScenarios drives the ladder flow with each scenario's choices and diffs the config
@@ -141,7 +139,7 @@ func TestLadderScenarios(t *testing.T) {
 			}})
 			openLadder(t, h)
 			h.WaitFor("Configure which agents?")
-			if sc.skip.reviewRisk || sc.skip.minLines {
+			if sc.skip.minLines {
 				// The flow holds the preset now; the CLI golden ran in an empty home, so drop
 				// the saved config's directory before anything is installed (it is the parent
 				// of OpenCode's directory, which the manifest records as created).
@@ -208,18 +206,39 @@ func TestLadderEscGoesBack(t *testing.T) {
 	}
 }
 
+// TestLadderAfterModels checks that the models step leads to the read guard with Claude Code
+// and to the plan without it, and that Esc from either returns to the models.
+func TestLadderAfterModels(t *testing.T) {
+	for _, c := range []struct {
+		runtime int
+		next    string
+	}{{0, "at least how many lines"}, {1, "Apply "}} {
+		h := apptest.Start(t, apptest.Options{})
+		openLadder(t, h)
+		h.WaitFor("Configure which agents?")
+		press(h, seq(pick(c.runtime), keep, keep)...)
+		h.WaitFor(c.next)
+		press(h, "esc")
+		h.WaitFor("Models for each rung")
+		press(h, "esc", "esc", "esc")
+		h.WaitFor("What do you want to do?")
+		press(h, "end", "enter")
+		h.Finish()
+	}
+}
+
 // TestLadderAccessible runs the flow in accessible mode: ASCII marks, one line per option.
 func TestLadderAccessible(t *testing.T) {
 	h := apptest.Start(t, apptest.Options{Accessible: true})
 	openLadder(t, h)
-	h.WaitFor("> [ ] Claude Code (not found)", "  [ ] OpenCode")
+	h.WaitFor("> [ ] Claude Code (not found)", "  [ ] OpenCode", "up/down: move | space: toggle")
 	press(h, " ")
 	h.WaitFor("> [x] Claude Code")
 	press(h, "enter")
-	h.WaitFor("> [x] Ladder agents", "up/down: move | space: toggle")
+	h.WaitFor("> [x] Ladder agents")
 	press(h, "enter")
 	h.WaitFor("> (*) Keep current", "  ( ) Recommended ladder")
-	press(h, "enter", "enter")
+	press(h, "enter")
 	h.WaitFor("350_")
 	press(h, "enter")
 	h.WaitFor("Apply ", "> (*) Yes")
@@ -242,8 +261,8 @@ func TestLadderAnswerOrder(t *testing.T) {
 	}})
 	openLadder(t, h)
 	h.WaitFor("Configure which agents?")
-	// Keep codex, claude; uncheck and check agents again; keep models, reviews, min lines.
-	press(h, "enter", " ", " ", "enter", "enter", "enter", "enter", "enter")
+	// Keep codex, claude; uncheck and check agents again; keep models and min lines.
+	press(h, "enter", " ", " ", "enter", "enter", "enter", "enter")
 	h.WaitFor("Restart running agent sessions")
 	press(h, "esc", "end", "enter")
 	h.Finish()
@@ -251,7 +270,7 @@ func TestLadderAnswerOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"skill", "instructions", "read-guard", "review-models", "agents"}; !slices.Equal(cfg.Components, want) {
+	if want := []string{"skill", "instructions", "read-guard", "agents"}; !slices.Equal(cfg.Components, want) {
 		t.Errorf("components = %v, want %v", cfg.Components, want)
 	}
 	if len(cfg.Catalog) != 1 || !slices.Equal(cfg.Catalog[0].Runtimes, []tiers.Runtime{tiers.Codex, tiers.Claude}) {
@@ -264,13 +283,13 @@ func TestLadderUpToDate(t *testing.T) {
 	h := apptest.Start(t, apptest.Options{})
 	openLadder(t, h)
 	h.WaitFor("Configure which agents?")
-	press(h, seq(pick(0), keep, keep, keep, keep, confirm)...)
+	press(h, seq(pick(0), keep, keep, keep, confirm)...)
 	h.WaitFor("Restart running agent sessions")
 	press(h, "esc")
 	h.WaitFor("What do you want to do?")
 	openLadder(t, h)
 	h.WaitFor("◼ Claude Code")
-	press(h, "enter", "enter", "enter", "enter", "enter")
+	press(h, "enter", "enter", "enter", "enter")
 	h.WaitFor(ladder.UpToDate)
 	press(h, "esc", "end", "enter")
 	if out := h.AfterQuit(); !strings.HasSuffix(out, ladder.UpToDate+"\nDone.\n") {
@@ -285,7 +304,7 @@ func TestResetLadderChoices(t *testing.T) {
 	h := apptest.Start(t, apptest.Options{})
 	openLadder(t, h)
 	h.WaitFor("Configure which agents?")
-	press(h, seq(pick(0), keep, customModels, customReviews, minLines200, confirm)...)
+	press(h, seq(pick(0), keep, customModels, minLines200, confirm)...)
 	h.WaitFor("Restart running agent sessions")
 	manifest := filepath.Join(h.Env.Home, ".local", "state", "agent-config", "manifest.json")
 	installed, err := os.ReadFile(manifest)
@@ -316,16 +335,11 @@ func TestResetLadderChoices(t *testing.T) {
 // preset saves the CLI-only settings of u as an earlier install would have left them.
 func preset(t testing.TB, a *app.App, u unreachable) {
 	t.Helper()
-	if !u.reviewRisk && !u.minLines {
+	if !u.minLines {
 		return
 	}
 	cfg := config.Default()
-	if u.reviewRisk {
-		cfg.ReviewTiers[tiers.LensRisk] = tiers.Deep
-	}
-	if u.minLines {
-		cfg.MinLines = 200
-	}
+	cfg.MinLines = 200
 	if err := a.SaveConfig(cfg); err != nil {
 		t.Fatal(err)
 	}
