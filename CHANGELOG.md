@@ -18,7 +18,7 @@ the release workflow.
 ### The guide
 
 - The guide for people is now also in Spanish: every page, question and diagram, and the pages of the commands. `agi guide --serve --lang=es-MX` opens it, `agi guide --epub --lang=es-MX` writes it as `agi-guide.es-MX.epub`, and on the website a button on each page leads to the same page in the other language. English stays the default, and the addresses of the English pages stay the same. The guide for agents and the messages of `agi` are in English only. See [The guide for people](https://github.com/elvisgastelum/agent-config/blob/main/docs/guide.md#the-guide-for-people).
-- The EPUB is now called "The Agent Config Guide" and has a cover, which e-readers show on the shelf. The file is still `agi-guide.epub`.
+- The EPUB is now called "The Agent Config Guide" and reads like a book: it opens with its cover, which e-readers also show on the shelf, then an introduction and the contents. The file is still `agi-guide.epub`.
 
 ## v0.37.1
 

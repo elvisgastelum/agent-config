@@ -31,17 +31,23 @@ const (
 //go:embed cover.*.png
 var covers embed.FS
 
+// introductions has introduction.<language>.xhtml for each language: the text below the title, with links to pages as
+// in Page.XHTML.
+//
+//go:embed introduction.*.xhtml
+var introductions embed.FS
+
 // words are those of the file itself in the language Lang.
 type words struct {
-	Lang                     book.Lang
-	Title, Contents, Version string
-	Outdated, Untranslated   string // the notes on a page
+	Lang                                   book.Lang
+	Title, Introduction, Contents, Version string
+	Outdated, Untranslated                 string // the notes on a page
 }
 
 var wordsOf = map[book.Lang]words{
-	book.English: {Lang: book.English, Title: "The Agent Config Guide", Contents: "Contents", Version: "Version"},
+	book.English: {Lang: book.English, Title: "The Agent Config Guide", Introduction: "Introduction", Contents: "Contents", Version: "Version"},
 	book.Spanish: {
-		Lang: book.Spanish, Title: "La guía de Agent Config", Contents: "Contenido", Version: "Versión",
+		Lang: book.Spanish, Title: "La guía de Agent Config", Introduction: "Introducción", Contents: "Contenido", Version: "Versión",
 		Outdated:     "La página en inglés cambió después de esta traducción.",
 		Untranslated: "Esta página todavía no está en español. Aquí está en inglés.",
 	},
@@ -53,7 +59,7 @@ var mediaTypes = map[string]string{
 
 // Options is what the file says about itself.
 type Options struct {
-	Version string    // of agi, as the title page shows it
+	Version string    // of agi, as the introduction shows it
 	Date    time.Time // only its day in UTC counts
 }
 
@@ -69,7 +75,7 @@ func (e entry) MediaType() string { return mediaTypes[path.Ext(e.Name)] }
 // point is a page in the table of contents.
 type point struct {
 	Title, File string
-	Order       int // the playOrder, from 1
+	Order       int // the playOrder, from 2: the introduction is 1
 }
 
 // group is the pages of one section in the table of contents.
@@ -79,7 +85,8 @@ type group struct {
 	Pages  []point
 }
 
-// Write writes the book to w as an EPUB in its language. It leaves out drafts without text and all questions.
+// Write writes the book to w as an EPUB in its language: the cover, an introduction, the contents and the pages. It
+// leaves out drafts without text and all questions.
 func Write(w io.Writer, b *book.Book, o Options) error {
 	if strings.TrimSpace(o.Version) == "" || o.Date.IsZero() {
 		return errors.New("the version and the date are required")
@@ -98,6 +105,10 @@ func Write(w io.Writer, b *book.Book, o Options) error {
 	if err != nil {
 		return err
 	}
+	introduction, err := introductions.ReadFile("introduction." + string(b.Lang) + ".xhtml")
+	if err != nil {
+		return err
+	}
 	date := o.Date.UTC().Format(time.DateOnly)
 
 	var groups []group
@@ -109,7 +120,7 @@ func Write(w io.Writer, b *book.Book, o Options) error {
 			groups = append(groups, group{Number: len(groups) + 1, Title: section.Title(b.Lang)})
 		}
 		g := &groups[len(groups)-1]
-		g.Pages = append(g.Pages, point{Title: p.Title, File: pageFile(p), Order: i + 1})
+		g.Pages = append(g.Pages, point{Title: p.Title, File: pageFile(p), Order: i + 2})
 		page := map[string]any{
 			"T": t, "Title": p.Title, "Section": section.Title(b.Lang), "Summary": p.Summary,
 			"XHTML": codeLines(kept.RewriteLinks(p.XHTML, pageFile)),
@@ -129,12 +140,15 @@ func Write(w io.Writer, b *book.Book, o Options) error {
 	nav := entry{"nav.xhtml", execute("nav", map[string]any{"T": t, "Title": t.Contents, "Groups": groups})}
 	style := entry{"style.css", []byte(styleSheet)}
 	cover := entry{"cover.png", image}
-	title := entry{"title.xhtml", execute("title", map[string]any{"T": t, "Title": t.Title, "Version": o.Version, "Date": date})}
-	id := identifier(append([]entry{nav, style, cover, title}, content...))
+	front := entry{"cover.xhtml", execute("cover", map[string]any{"T": t, "Title": t.Title, "Class": "cover"})}
+	intro := entry{"introduction.xhtml", execute("introduction", map[string]any{
+		"T": t, "Title": t.Introduction, "XHTML": kept.RewriteLinks(string(introduction), pageFile), "Version": o.Version, "Date": date,
+	})}
+	id := identifier(append([]entry{nav, style, cover, front, intro}, content...))
 	ncx := entry{"toc.ncx", execute("ncx", map[string]any{"T": t, "ID": id, "Title": t.Title, "Groups": groups})}
 
-	manifest := append([]entry{nav, ncx, style, cover, title}, content...)
-	spine := []string{title.Name, nav.Name}
+	manifest := append([]entry{nav, ncx, style, cover, front, intro}, content...)
+	spine := []string{front.Name, intro.Name, nav.Name}
 	for _, g := range groups {
 		for _, p := range g.Pages {
 			spine = append(spine, p.File)
@@ -143,7 +157,7 @@ func Write(w io.Writer, b *book.Book, o Options) error {
 	opf := entry{"package.opf", execute("package", map[string]any{
 		"T": t, "ID": id, "Title": t.Title, "Date": date, "Manifest": manifest, "Spine": spine,
 	})}
-	return writeZip(w, append([]entry{opf, nav, ncx, style, cover, title}, content...))
+	return writeZip(w, append([]entry{opf}, manifest...))
 }
 
 // pageFile is the name of the file of a page.
