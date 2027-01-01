@@ -181,7 +181,7 @@ that decide what gets published.
 | Resources | 4 cores, 8 GiB RAM, 2 GiB swap, 40 GiB rootfs on `local-lvm`; `nesting=1,keyctl=1`; starts at boot | 4 cores (`cpuunits 50`), 4 GiB RAM, 1 GiB swap, 20 GiB rootfs on `local-lvm`; `nesting=1`; starts at boot |
 | Network | `192.168.1.101/24` on `vmbr0`, gateway and DNS `192.168.1.254` | `192.168.1.116/24`, gateway and DNS `192.168.1.254`; Proxmox firewall on (`firewall=1`) |
 | Runner | actions/runner 2.338.2 (linux-x64) in `/home/runner/actions-runner`, user `runner` | actions/runner 2.338.2 (linux-x64) in `/home/runner/actions-runner`, user `runner` |
-| Packages | `git`, `make`, `build-essential`, `curl`, `jq`, `gettext-base` and the runner's own dependencies | `git`, `curl`, `tar`, `jq`, `make`, `gettext-base`, `ca-certificates` and the runner's own dependencies |
+| Packages | `git`, `make`, `build-essential`, `curl`, `jq`, `gettext-base`, `unzip`, [Chrome's libraries](#chrome-libraries-on-the-pr-runner) and the runner's own dependencies | `git`, `curl`, `tar`, `jq`, `make`, `gettext-base`, `ca-certificates` and the runner's own dependencies |
 | sudo | `runner` has passwordless sudo | none: `sudo` is not installed |
 | Service | `actions.runner.elvisgastelum-agent-config-binary.gh-runner-agent-config.service` and `actions.runner.elvisgastelum-agent-config.gh-runner-agent-config.service` | `actions.runner.elvisgastelum-agent-config-binary.gh-runner-agent-config-release.service` and `actions.runner.elvisgastelum-agent-config.gh-runner-agent-config-release.service` |
 
@@ -274,6 +274,58 @@ pct exec 116 -- su - runner -c "cd ~/$dir && ./config.sh --unattended \
 
 ```sh
 pct exec 116 -- bash -c "cd /home/runner/$dir && ./svc.sh install runner && ./svc.sh start"
+```
+
+### Chrome libraries on the PR runner
+
+The browser tests of the guide website will run a downloaded Chrome on the PR
+runner, with its sandbox on. The owner installed its shared libraries once, on
+2026-12-31, from the `deb.deps` file of
+[Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/).
+A workflow never installs them, and no test may pass `--no-sandbox`. No container
+setting changed for the sandbox: it starts as `runner` with `nesting=1,keyctl=1`.
+
+To install them again, for example on a rebuilt runner, run this on `pve-3`. It
+ends with `sandbox-ok` in the page it prints; D-Bus errors before it are
+harmless.
+
+```sh
+cat <<'SCRIPT' | pct exec 101 -- bash -s
+set -eo pipefail
+apt-get update </dev/null
+apt-get install -y curl jq unzip </dev/null
+d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; cd "$d"
+url=$(curl -fsSL https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json |
+  jq -r '.channels.Stable.downloads.chrome[] | select(.platform=="linux64").url')
+curl -fsSLO "$url"
+unzip -q chrome-linux64.zip
+while read -r p || [ -n "$p" ]; do apt-get satisfy -y --no-install-recommends "$p" </dev/null; done < chrome-linux64/deb.deps
+chmod -R a+rX "$d"
+su - runner -c "$d/chrome-linux64/chrome --headless --dump-dom 'data:text/html,sandbox-ok'" </dev/null
+SCRIPT
+```
+
+The packages the first run added:
+
+```
+adwaita-icon-theme at-spi2-common dbus-user-session dconf-gsettings-backend
+dconf-service fontconfig fontconfig-config fonts-liberation gtk-update-icon-cache
+hicolor-icon-theme libasound2-data libasound2t64 libatk-bridge2.0-0t64
+libatk1.0-0t64 libatspi2.0-0t64 libavahi-client3 libavahi-common-data
+libavahi-common3 libcairo-gobject2 libcairo2 libcloudproviders0 libcolord2
+libcups2t64 libdatrie1 libdconf1 libdeflate0 libdrm-amdgpu1 libdrm-common
+libdrm-intel1 libdrm2 libepoxy0 libfontconfig1 libfreetype6 libfribidi0 libgbm1
+libgdk-pixbuf-2.0-0 libgdk-pixbuf2.0-common libglib2.0-0t64 libgraphite2-3
+libgtk-3-0t64 libgtk-3-common libharfbuzz0b libjbig0 libjpeg62-turbo liblcms2-2
+liblerc4 libllvm19 libnspr4 libnss3 libpango-1.0-0 libpangocairo-1.0-0
+libpangoft2-1.0-0 libpciaccess0 libpixman-1-0 libpng16-16t64 libsensors-config
+libsensors5 libsharpyuv0 libthai-data libthai0 libtiff6 libvulkan1
+libwayland-client0 libwayland-cursor0 libwayland-egl1 libwayland-server0 libwebp7
+libx11-6 libx11-data libx11-xcb1 libxau6 libxcb-dri3-0 libxcb-present0
+libxcb-randr0 libxcb-render0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb1
+libxcomposite1 libxcursor1 libxdamage1 libxdmcp6 libxext6 libxfixes3 libxi6
+libxinerama1 libxkbcommon0 libxrandr2 libxrender1 libxshmfence1 libz3-4
+mesa-libgallium shared-mime-info xdg-utils xkb-data
 ```
 
 ### PR runner upkeep
