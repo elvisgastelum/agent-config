@@ -43,13 +43,31 @@ type findings struct {
 	Incomplete []finding `json:"incomplete"`
 }
 
-// runAxe runs axe in an isolated world: the content security policy of the page stays on, and the page does
-// not see axe.
+// restPage brings the page to how it stays. A part of the home page fades in when it comes into the window,
+// also by a late change of the layout or by a scroll of axe. After a jump to the end no part waits for that.
+// The scroll position comes back, and what animates ends. Two frames let the page follow each step.
+const restPage = `(async () => {
+	const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+	if (document.body.classList.contains('home')) {
+		const y = scrollY;
+		scrollTo(0, document.documentElement.scrollHeight);
+		await frames();
+		scrollTo(0, y);
+	}
+	await frames();
+	document.getAnimations().forEach(a => a.finish());
+	await frames();
+	return true;
+})()`
+
+// runAxe lets the page rest, so that it reads no color in the middle of an animation, and runs axe in an
+// isolated world: the content security policy of the page stays on, and the page does not see axe.
 func (p *page) runAxe() findings {
 	p.t.Helper()
 	if p.noScript {
 		p.t.Fatal("axe cannot check a page with NoScript")
 	}
+	await[bool](p, restPage)
 	var world runtime.ExecutionContextID
 	p.run(chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
 		tree, err := cdp.Call(ctx, t, cdppage.GetFrameTree, cdp.Empty{})
