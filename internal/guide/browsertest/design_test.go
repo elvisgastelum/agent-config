@@ -29,7 +29,7 @@ func TestThemeColors(t *testing.T) {
 		if got := value[string](p, pageColor); got != tt.first {
 			t.Errorf("dark=%v: the page is %s, want %s", tt.dark, got, tt.first)
 		}
-		p.run(chromedp.Click("#_theme"))
+		p.run(chromedp.Click("header [data-theme-toggle]"))
 		if got := value[string](p, pageColor); got != tt.picked {
 			t.Errorf("dark=%v: after the button the page is %s, want %s", tt.dark, got, tt.picked)
 		}

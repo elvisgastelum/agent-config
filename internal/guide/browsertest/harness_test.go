@@ -172,7 +172,7 @@ const (
 // view is how a person sees a page.
 type view struct {
 	Lang  book.Lang // the language of the page; zero is English
-	Dark  bool      // the theme of the system, so it works without JavaScript; a person picks with #_theme
+	Dark  bool      // the theme of the system, so it works without JavaScript; a person picks with [data-theme-toggle]
 	Width int64     // of the window; zero is wide
 
 	NoScript      bool // JavaScript is off
