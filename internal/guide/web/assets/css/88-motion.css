@@ -1,0 +1,45 @@
+/* Motion on the home page, only on a screen and only without a wish for less of it. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* No fill after the end, so that a part keeps no transform. */
+  .reveal { animation: reveal 0.6s ease-out; }
+  @keyframes reveal {
+    from { opacity: 0; transform: translateY(var(--space-8)); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* The track is higher than the window, and the steps stay in the middle of it while it passes. */
+  .home main > .how.pinned { grid-template-rows: 200vh; }
+  .how.pinned .how-inner { position: sticky; align-self: start; }
+
+  /* A card behind the current step. The text itself keeps its full contrast. */
+  .steps li { position: relative; isolation: isolate; }
+  .steps li::after { content: ""; position: absolute; inset: calc(-1 * var(--space-3)); z-index: -1; border: 1px solid var(--border); border-radius: var(--radius-3); background: var(--card); opacity: 0; transform: scale(0.96); transition: opacity 0.3s, transform 0.3s; }
+  .steps li.current::after { opacity: 1; transform: none; }
+  /* Code has the color of the card as its background. */
+  .steps li.current code { background: var(--panel); }
+
+  /* The art plays once, in about 3s. The groups stay still here: the parallax moves them. Without JavaScript the
+     art does not move. */
+  .js .hero-art-svg:not(.played) .hero-art-glow { animation: hero-fade 1.2s ease-out backwards; }
+  .js .hero-art-svg:not(.played) .hero-art-ticket { animation: hero-rise 0.5s ease-out backwards; }
+  .js .hero-art-svg:not(.played) .hero-art-lines + .hero-art-wave .hero-art-ticket:nth-of-type(2) { animation-delay: 0.15s; }
+  .js .hero-art-svg:not(.played) .hero-art-lines + .hero-art-wave .hero-art-ticket:nth-of-type(3) { animation-delay: 0.3s; }
+  .js .hero-art-svg:not(.played) .hero-art-line { animation: hero-fade 0.4s ease-out backwards; }
+  .js .hero-art-svg:not(.played) .hero-art-line:nth-child(1) { animation-delay: 0.8s; }
+  .js .hero-art-svg:not(.played) .hero-art-line:nth-child(2) { animation-delay: 0.9s; }
+  .js .hero-art-svg:not(.played) .hero-art-line:nth-child(3) { animation-delay: 1s; }
+  .js .hero-art-svg:not(.played) .hero-art-line:nth-child(4) { animation-delay: 1.1s; }
+  .js .hero-art-svg:not(.played) .hero-art-wave + .hero-art-wave .hero-art-ticket:nth-of-type(1) { animation-delay: 1.3s; }
+  .js .hero-art-svg:not(.played) .hero-art-wave + .hero-art-wave .hero-art-ticket:nth-of-type(2) { animation-delay: 1.45s; }
+  .js .hero-art-svg:not(.played) .hero-art-line:nth-child(5) { animation-delay: 1.8s; }
+  .js .hero-art-svg:not(.played) .hero-art-line:nth-child(6) { animation-delay: 1.9s; }
+  .js .hero-art-svg:not(.played) .hero-art-done-card { animation: hero-grow 0.5s ease-out 2.2s backwards; transform-box: fill-box; transform-origin: center; }
+  .js .hero-art-svg:not(.played) .hero-art-check { animation: hero-fade 0.4s ease-out 2.6s backwards; }
+  @keyframes hero-fade { from { opacity: 0; } }
+  @keyframes hero-rise { from { opacity: 0; transform: translateY(1rem); } }
+  @keyframes hero-grow { from { opacity: 0; transform: scale(0.8); } }
+}
+@media print {
+  /* The script sets this transform on the element. */
+  [data-depth] { transform: none !important; }
+}

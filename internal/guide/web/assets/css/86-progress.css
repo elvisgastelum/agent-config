@@ -1,5 +1,5 @@
 /* How far the page is, and the current heading in the list. The smaller padding keeps the text of its link in place. */
-#_progress { position: fixed; inset: 0 0 auto 0; z-index: 1; height: var(--space-1); background: var(--gradient); transform: scaleX(0); transform-origin: 0 0; pointer-events: none; }
-@media (prefers-reduced-motion: no-preference) { #_progress { transition: transform 0.1s linear; } }
-@media print { #_progress { display: none; } }
+#_progress, #_scrolled { position: fixed; inset: 0 0 auto 0; z-index: 1; height: var(--space-1); background: var(--gradient); transform: scaleX(0); transform-origin: 0 0; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { #_progress, #_scrolled { transition: transform 0.1s linear; } }
+@media print { #_progress, #_scrolled { display: none; } }
 #_contents a[aria-current] { border-left: var(--space-1) solid var(--link); padding-left: var(--space-1); border-radius: 0 var(--radius-2) var(--radius-2) 0; background: var(--panel); color: var(--text); }
