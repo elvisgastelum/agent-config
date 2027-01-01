@@ -11,8 +11,8 @@ This release removes Gentle AI from agi. agi no longer installs, configures, che
 ### Upgrade notes
 
 - **`review-models` is gone.** The part of the model ladder that set the models of Gentle AI's review agents, and its `reviewTiers` key in `config.json`, are removed. The first run of v0.39.0 restores the values that older versions wrote for Claude, OpenCode and Pi, also for a runtime that is no longer on your ladder. A value that you changed afterwards stays as you left it. The two names are then dropped from `config.json`; when that file cannot be written, they stay until agi can save it.
-- **`--review` now fails.** `agi install --review` and `agi install --component=review-models` exit with status 2 and say that the option was removed. Take them out of your scripts.
-- **`gentle-pi` no longer counts as a Pi subagent extension.** `agi doctor` asks for another one when `gentle-pi` was the only one, so install one if Pi has to call the ladder agents.
+- **`--review` now fails.** `agi install --review` and `agi install --component=review-models` exit with status 2 and say that the option or the component was removed. Take them out of your scripts.
+- **`gentle-pi` no longer counts as a Pi subagent extension.** `agi doctor` no longer counts that name in Pi's `settings.json`. It still passes when another `subagent` package is listed there or `subagents.json` exists, and otherwise asks you to install a subagent extension, which Pi needs to call the ladder agents.
 - `agi doctor` has no `gentle-ai` line, and its JSON no longer has that check.
 
 The ladder's own reviewer agents and `agi run delegate review` work as before.
