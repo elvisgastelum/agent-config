@@ -78,8 +78,11 @@ jobs:
       # TestHookMedianRunTime bounds the median `agi run hook read-guard` run at
       # 30ms (RIG-39). Run beside every other test package, the runner's 4
       # cores are contended and the median drifts past the bound, so it is
-      # measured on its own.
+      # measured on its own. This runner is slow enough to fail that bound on an
+      # unchanged binary (36 to 39ms on 2027-01-01), so the step allows 60ms.
       - name: Hook timing
+        env:
+          AGI_TEST_HOOK_LIMIT: 60ms
         run: go test -count=1 -run '^TestHookMedianRunTime$' ./internal/cli
 
       # Chrome for Testing, pinned by version and checksum; its libraries are on

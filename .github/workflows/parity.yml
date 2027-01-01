@@ -7,8 +7,8 @@
 # the Linux + macOS parity milestone (RIG-73). That covers the golden replays,
 # the content checks, the TUI teatest flows and the ported hook, delegate,
 # macfix, selfupdate and start-up re-apply tests. The hook timing test
-# (TestHookMedianRunTime) is skipped: its 30ms bound is measured on the homelab
-# runner by ci.yml.
+# (TestHookMedianRunTime) is skipped: ci.yml measures it on the homelab runner,
+# with a 60ms bound (AGI_TEST_HOOK_LIMIT); elsewhere the bound is 30ms.
 #
 # tools/release/config_test.go (TestDispatchWorkflowRunners) pins these triggers and
 # runners.

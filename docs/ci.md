@@ -18,7 +18,9 @@ merge gate (RIG-160); nothing is a required check. Job `test`:
 - `go vet ./...` and `go test ./...`, the merge gate (what `make test` runs).
   The hook timing test (`TestHookMedianRunTime`, a 30ms median bound) runs in
   a step of its own: beside the other test packages the runner's cores are
-  contended and its median drifts past the bound.
+  contended and its median drifts past the bound. The step sets
+  `AGI_TEST_HOOK_LIMIT: 60ms`, because this runner can exceed 30ms even then;
+  everywhere else the bound stays 30ms.
 - The browser tests of the guide website (`internal/guide/browsertest`) with a
   pinned Chrome, in steps after the hook timing test
   ([Chrome for the browser tests](#chrome-for-the-browser-tests)).
