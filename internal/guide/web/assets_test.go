@@ -1,10 +1,12 @@
 package web
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"io/fs"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -69,7 +71,7 @@ func TestParts(t *testing.T) {
 // The site loads nothing from elsewhere and runs only its own scripts, so it tells nobody who reads.
 func TestOwnFilesOnly(t *testing.T) {
 	const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; ` +
-		`img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">`
+		`img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">`
 	tag := regexp.MustCompile(`<[a-zA-Z][^>]*>`)
 	value := regexp.MustCompile(`"[^"]*"`)
 	inline := regexp.MustCompile(`\s(style|on[a-z]+)\s*=`)
@@ -107,9 +109,8 @@ func TestOwnFilesOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 		for file, refused := range map[string][]string{
-			"guide.css": {"url(", "@import"},
-			"guide.js":  {"http:", "https:", "innerHTML", "outerHTML", "insertAdjacentHTML", "eval(", "document.write"},
-			"theme.js":  {"http:", "https:", "innerHTML", "outerHTML", "insertAdjacentHTML", "eval(", "document.write"},
+			"guide.js": {"http:", "https:", "innerHTML", "outerHTML", "insertAdjacentHTML", "eval(", "document.write"},
+			"theme.js": {"http:", "https:", "innerHTML", "outerHTML", "insertAdjacentHTML", "eval(", "document.write"},
 		} {
 			text := read(t, site, file)
 			for _, r := range refused {
@@ -118,56 +119,160 @@ func TestOwnFilesOnly(t *testing.T) {
 				}
 			}
 		}
+		for _, problem := range urlProblems(read(t, site, "guide.css")) {
+			t.Errorf("%s: guide.css: %s", name, problem)
+		}
 	}
 }
 
-// The site stays small enough to load fast. Until all pages are written, stand-ins take the place
-// of the drafts: about the text, the questions and the diagram their ticket asks for.
-func TestSize(t *testing.T) {
-	// text is about kb KB of Markdown: mostly prose, with a heading, a list and a command now and then.
-	text := func(kb int) string {
-		section := "## A heading\n\n" +
-			strings.Repeat("You ask the agent for the export, and it says what it will change before it does anything.\n", 6) +
-			"\n- Read the plan.\n- Say what is missing.\n\n```sh\nagi install planning --dry-run\n```\n\n"
-		return strings.Repeat(section, kb*1024/len(section))
-	}
-	var generated []book.Generated
-	add := func(s book.Section, name string, kb int) {
-		generated = append(generated, book.Generated{Section: s, Name: name, Title: "A page", Summary: "What the page is about, in one line", Markdown: text(kb)})
-	}
-	for _, p := range books(t)["guide"][0].Pages {
-		kb := 0
-		if p.Section == book.Items {
-			kb = 2 // the facts, which internal/cli makes
+// The site has its own two fonts, small, with their licenses, and a system font shows if one fails.
+func TestFonts(t *testing.T) {
+	site := build(t, testBook(t))
+	css, readme := read(t, site, "guide.css"), read(t, site, "fonts/README.md")
+	var found []string
+	size := 0
+	err := fs.WalkDir(site, ".", func(p string, _ fs.DirEntry, err error) error {
+		if err != nil || path.Ext(p) != ".woff2" {
+			return err
 		}
-		if p.Draft {
-			kb += 6
+		found = append(found, p)
+		data := read(t, site, p)
+		size += len(data)
+		if !strings.HasPrefix(data, "wOF2") {
+			t.Errorf("%s is no WOFF2 file", p)
 		}
-		add(p.Section, p.Name, kb)
-	}
-	for i := range 25 {
-		add(book.Commands, fmt.Sprintf("command-%d", i), 3)
-	}
-	full, err := book.New(book.Pages(), generated...)
+		if !strings.Contains(css, `url("`+p+`")`) {
+			t.Errorf("guide.css does not use %s", p)
+		}
+		if sum := fmt.Sprintf("%x", sha256.Sum256([]byte(data))); !strings.Contains(readme, sum) {
+			t.Errorf("fonts/README.md has not the SHA-256 of %s, which is %s", p, sum)
+		}
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	size := -len(epub)
-	err = fs.WalkDir(build(t, full), ".", func(_ string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+	if want := []string{"fonts/inter-latin.woff2", "fonts/jetbrains-mono-latin.woff2"}; !slices.Equal(found, want) {
+		t.Errorf("the fonts of the site are %q, want %q", found, want)
+	}
+	if size > 150_000 {
+		t.Errorf("the fonts have %d bytes, want at most 150,000", size)
+	}
+	for name, holder := range map[string]string{
+		"fonts/inter-OFL.txt":          "The Inter Project Authors",
+		"fonts/jetbrains-mono-OFL.txt": "The JetBrains Mono Project Authors",
+	} {
+		text := read(t, site, name)
+		for _, want := range []string{"SIL OPEN FONT LICENSE Version 1.1", holder} {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s has not %q", name, want)
+			}
+		}
+	}
+	nodes := cssParse(css)
+	swaps, families := map[int]bool{}, map[string]string{}
+	for _, n := range nodes {
+		if n.name == "font-display" && n.value == "swap" {
+			swaps[n.block] = true
+		}
+		if strings.HasPrefix(n.name, "--family-") {
+			families[n.name] = n.value
+		}
+	}
+	for _, n := range nodes {
+		if n.name == "" && n.value == "@font-face" && !swaps[n.block] {
+			t.Error("an @font-face has not font-display: swap")
+		}
+	}
+	for name, end := range map[string]string{"--family-text": ", system-ui, sans-serif", "--family-code": ", monospace"} {
+		if !strings.HasSuffix(families[name], end) {
+			t.Errorf("%s is %q, want it to end with %q", name, families[name], end)
+		}
+	}
+}
+
+// The site stays small enough to load fast. A reader loads one language, so each edition counts with the
+// files that all share. Until all pages are written, stand-ins take the place of the drafts: about the
+// text, the questions and the diagram their ticket asks for.
+func TestSize(t *testing.T) {
+	// standIns are the generated parts of the pages, made of the paragraph in the language.
+	standIns := func(pages []book.Page, title, summary, heading, paragraph, item string) []book.Generated {
+		// text is about kb KB of Markdown: mostly prose, with a heading, a list and a command now and then.
+		text := func(kb int) string {
+			section := "## " + heading + "\n\n" + strings.Repeat(paragraph+"\n", 6) +
+				"\n- " + item + "\n- " + item + "\n\n```sh\nagi install planning --dry-run\n```\n\n"
+			return strings.Repeat(section, kb*1024/len(section))
+		}
+		var generated []book.Generated
+		add := func(s book.Section, name string, kb int) {
+			generated = append(generated, book.Generated{Section: s, Name: name, Title: title, Summary: summary, Markdown: text(kb)})
+		}
+		for _, p := range pages {
+			kb := 0
+			if p.Section == book.Items {
+				kb = 2 // the facts, which internal/cli makes
+			}
+			if p.Draft {
+				kb += 6
+			}
+			add(p.Section, p.Name, kb)
+		}
+		for i := range 25 {
+			add(book.Commands, fmt.Sprintf("command-%d", i), 3)
+		}
+		return generated
+	}
+	guide := books(t)["guide"]
+	english, err := book.New(book.Pages(), standIns(guide[0].Pages,
+		"A page", "What the page is about, in one line", "A heading",
+		"You ask the agent for the export, and it says what it will change before it does anything.",
+		"Read the plan.")...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spanish, err := book.Translate(english, book.Spanish, book.Translations(), standIns(guide[1].Pages,
+		"Una página", "De qué trata la página, en una línea", "Un título",
+		"Le pides al agente la exportación, y él dice qué cambiará antes de hacer algo más aquí.",
+		"Revisa la planeación.")...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(english.Pages) != len(spanish.Pages) {
+		t.Errorf("%d pages in English and %d in Spanish", len(english.Pages), len(spanish.Pages))
+	}
+	shared := map[string]bool{}
+	sharedFiles(func(name string, _ []byte, err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		shared[name] = true
+	})
+	common, own := 0, map[book.Lang]int{}
+	err = fs.WalkDir(build(t, english, spanish), ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || path.Ext(p) == ".epub" {
 			return err
 		}
 		info, err := d.Info()
-		if err == nil {
-			size += int(info.Size())
+		switch {
+		case err != nil:
+		case shared[p]:
+			common += int(info.Size())
+		case strings.HasPrefix(p, Folder(book.Spanish)):
+			own[book.Spanish] += int(info.Size())
+		default:
+			own[book.English] += int(info.Size())
 		}
 		return err
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("%d pages, %d bytes without the EPUB", len(full.Pages), size)
-	if size >= 1_000_000 {
-		t.Errorf("the site has %d bytes, want less than 1,000,000", size)
+	t.Logf("%d bytes of shared files", common)
+	for _, b := range []*book.Book{english, spanish} {
+		size := own[b.Lang] + common
+		t.Logf("%s: %d pages, %d bytes with the shared files, without the EPUB", b.Lang, len(b.Pages), size)
+		if size >= 2_000_000 {
+			t.Errorf("%s: the edition has %d bytes, want less than 2,000,000", b.Lang, size)
+		}
 	}
 }

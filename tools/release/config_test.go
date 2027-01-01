@@ -190,6 +190,26 @@ func TestGoreleaserContract(t *testing.T) {
 		t.Errorf("wrap_in_directory must be absent or false, got %v", wrap)
 	}
 
+	// The binary holds the fonts of the guide, so their licenses ship with it.
+	files, _ := archive["files"].([]any)
+	for _, name := range []string{"LICENSE", "README.md"} {
+		if !slices.Contains(files, any(name)) {
+			t.Errorf("archive files must contain %s, got %v", name, files)
+		}
+	}
+	for _, src := range []string{
+		"internal/guide/web/assets/static/fonts/inter-OFL.txt",
+		"internal/guide/web/assets/static/fonts/jetbrains-mono-OFL.txt",
+	} {
+		want := map[string]any{"src": src, "strip_parent": true}
+		if !slices.ContainsFunc(files, func(f any) bool { return reflect.DeepEqual(f, want) }) {
+			t.Errorf("archive files must contain %v, got %v", want, files)
+		}
+		if _, err := os.Stat(repoPath(src)); err != nil {
+			t.Error(err)
+		}
+	}
+
 	checksum := asMap(t, doc["checksum"], "checksum")
 	if checksum["name_template"] != "checksums.txt" {
 		t.Errorf("checksum name_template must be checksums.txt, got %v", checksum["name_template"])

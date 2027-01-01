@@ -23,6 +23,10 @@
   --on-gradient: light-dark(#ffffff, #0b0e14);
   --gradient: linear-gradient(90deg, var(--gradient-start), var(--gradient-end));
 
+  /* Fonts: the own font first, then those of the system. */
+  --family-text: "Inter", system-ui, sans-serif;
+  --family-code: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
   /* Scales: the number of a token counts steps of 4px, so space-4 is 16px. */
   --space-1: 0.25rem;
   --space-2: 0.5rem;

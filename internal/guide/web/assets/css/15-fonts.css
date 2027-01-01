@@ -1,0 +1,14 @@
+/* The only files a style sheet of the site may load. static/fonts/README.md says how they were made.
+   Until a font is there, or when it fails, the system fonts of the --family tokens show. */
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/inter-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/jetbrains-mono-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}

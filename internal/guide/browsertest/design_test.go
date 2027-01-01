@@ -2,6 +2,8 @@ package browsertest
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/chromedp/chromedp"
@@ -44,6 +46,40 @@ func TestTextAndFocusRing(t *testing.T) {
 	got = value[[2]string](p, `[document.activeElement.className, getComputedStyle(document.activeElement).outlineWidth]`)
 	if got != [2]string{"skip", "4px"} {
 		t.Errorf("the element with the focus and the width of its ring = %q", got)
+	}
+}
+
+// The text and the code are in the fonts of the site, also the signs of Spanish.
+func TestFonts(t *testing.T) {
+	const signs = "áéíóúüñÁÉÍÓÚÜÑ¿¡«»“”‘’—–…·ºª€"
+	for _, lang := range []book.Lang{book.English, book.Spanish} {
+		// A page in a folder, so that the address of a font must be right from there too.
+		p := open(t, "start/quick-start.html", view{Lang: lang})
+		faces := value[[]string](p, `[...document.fonts].map(f => f.family.replace(/["']/g, '') + ': ' + f.status).sort()`)
+		if want := []string{"Inter: loaded", "JetBrains Mono: loaded"}; !slices.Equal(faces, want) {
+			t.Errorf("%s: the fonts are %q, want %q", lang, faces, want)
+		}
+		for selector, family := range map[string]string{"body": "Inter", "code": "JetBrains Mono"} {
+			got := value[string](p, fmt.Sprintf(`getComputedStyle(document.querySelector(%q)).fontFamily.replace(/["']/g, '')`, selector))
+			if !strings.HasPrefix(got, family) {
+				t.Errorf("%s: %s has the fonts %q, want %s first", lang, selector, got, family)
+			}
+		}
+		// A sign that a font has not comes from the fallback, and two fallbacks differ in width. No
+		// font of the site has the control.
+		for _, family := range []string{"Inter", "JetBrains Mono"} {
+			got := value[[2]string](p, fmt.Sprintf(`(() => {
+				const canvas = document.createElement('canvas').getContext('2d');
+				const width = (fallback, sign) => {
+					canvas.font = '16px "%s", ' + fallback;
+					return canvas.measureText(sign).width;
+				};
+				return [%q, 'Ж'].map(signs => [...signs].filter(s => width('monospace', s) !== width('serif', s)).join(''));
+			})()`, family, signs))
+			if got != [2]string{"", "Ж"} {
+				t.Errorf("%s: %s: the signs from a fallback are %q, and of the control %q", lang, family, got[0], got[1])
+			}
+		}
 	}
 }
 
