@@ -17,8 +17,9 @@ Windows reference (docs/windows.md), so these goldens are Go's own output, revie
 ## Doctor steps
 
 The `doctor` steps were recorded after RIG-107 (PR #94) merged and re-recorded after RIG-157
-removed the `sqlite` check. On Windows `agi doctor` adds a `git bash` check between `gentle-ai`
-and `managed files`, in text and `--json`. The replay sandbox has `PATH=<BIN>` and no
+removed the `sqlite` check. On Windows `agi doctor` adds a `git bash` check right before
+`managed files`, in text and `--json`. The recorded goldens still hold the old `gentle-ai` line,
+which the replay drops (docs/golden.md). The replay sandbox has `PATH=<BIN>` and no
 `ProgramFiles` or `LocalAppData`, so on every runner the check warns with fixed text (the Git for
 Windows install hint), and the goldens hold no machine-specific value. When the check does find
 Git Bash, the normaliser writes `found, <GIT_BASH_PATH>` (`docs/golden.md`).
@@ -41,7 +42,7 @@ those files has to be listed scenario by scenario.
 | brief and continue skill, command and prompt texts (user scope) | the briefs folder is the absolute Windows path, not `~/.local/state/agent-config/briefs` | RIG-110 | `content-windows.yaml` |
 | `status --json` of the brief and continue scenarios, and the `settings.json` sha of the planning Claude scenarios | the `sha` of those texts and of `settings.json` | RIG-110, RIG-63 | `windows/content-sha-windows.yaml` |
 | planning-guard and brief-guard matchers in `settings.json` and plan lines (both scopes) | `PowerShell` is added | RIG-63 | `content-windows.yaml` |
-| `*-doctor` and `*-doctor-json` stdout (84 scenarios each) | a `git bash` line (or JSON record) between `gentle-ai` and `managed files`; nothing else, and stderr and exit codes match | RIG-107 | `windows/doctor-windows.yaml` |
+| `*-doctor` and `*-doctor-json` stdout (84 scenarios each) | a `git bash` line (or JSON record) right before `managed files`; nothing else, and stderr and exit codes match | RIG-107 | `windows/doctor-windows.yaml` |
 | file modes | none | Windows reports no exec bit, but the only `0755` file Go writes on Linux is the shim, which Windows does not have | |
 
 The rest of the project-scope tree (`PROJECT/**`) is byte-identical to Linux and macOS: no

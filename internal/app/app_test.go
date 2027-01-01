@@ -101,8 +101,8 @@ func init() {
 			return nil
 		},
 	})
-	app.RegisterCheck("fake-before-gentle", app.OrderGentleAI-1, func(app.DoctorEnv) ([]app.Check, error) {
-		return []app.Check{{Name: "fake-before-gentle", OK: true, Detail: "x"}}, nil
+	app.RegisterCheck("fake-before-managed", app.OrderGitBash-1, func(app.DoctorEnv) ([]app.Check, error) {
+		return []app.Check{{Name: "fake-before-managed", OK: true, Detail: "x"}}, nil
 	})
 }
 

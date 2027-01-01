@@ -35,6 +35,7 @@ func Rules() []Rule {
 		{"<GIT_BASH_PATH>", "the Git Bash path the Windows doctor check found (RIG-107)"},
 		{"claude-{sonnet,opus}-5-5", "claude-sonnet-5-6 and claude-opus-5-6, bare or anthropic/-prefixed, written as their 5-5 ids so the 5-5 goldens stay valid (RIG-179)"},
 		{"agent-config {delegate,fix-claude-code}", "the exact phrases of the ladder, t3 and macfix texts that name agi run delegate and agi run fix-claude-code, written as TypeScript 0.26 recorded them (IPT-45)"},
+		{"(for example gentle-pi)", "the Pi subagents doctor detail and the end of the ladder skill, written as TypeScript 0.26 recorded them with their Gentle AI mentions"},
 		{"<sha256>", "raw file digests replaced by digests of normalised content"},
 	}
 }
@@ -78,6 +79,46 @@ var commandPhrases = func() *strings.Replacer {
 	)
 	return strings.NewReplacer(pairs...)
 }()
+
+// gentleAITexts maps the texts that stopped naming Gentle AI back to what TypeScript 0.26
+// recorded, since its goldens are frozen: the Pi subagents doctor detail and the end of the ladder
+// skill, which lost its Gentle AI section. The phrases are exact, so other text that looks like
+// them is left alone.
+var gentleAITexts = func() *strings.Replacer {
+	const (
+		piDetail = "install a Pi subagent extension so Pi can call ladder agents"
+		lastRule = "4. Do not climb for speed. A wrong cheap answer that you then verify still costs less than starting high."
+		section  = "\n\n## Gentle AI reviews\n\n" +
+			"Gentle AI review agents (`review-risk`, `review-resilience`, `review-readability`, `review-reliability`, `review-refuter`) run on the rungs agent-config assigned them. The review lifecycle stays Gentle AI's: never relaunch a lens on another model yourself, and follow only the transitions the review returns. A bounded review correction is an edit like any other: hand the frozen finding as the spec to a ladder edit agent and verify it yourself before capturing the result."
+	)
+	return strings.NewReplacer(
+		// Text that already holds the section, as the recordings do, stays as it is.
+		lastRule+section, lastRule+section,
+		piDetail, "install a Pi subagent extension (for example gentle-pi) so Pi can call ladder agents",
+		lastRule, lastRule+section,
+	)
+}()
+
+// The doctor line and JSON record of the gentle-ai check TypeScript 0.26 printed on a machine
+// without gentle-ai.
+const (
+	gentleAILine   = "ok   gentle-ai          not installed (review-models skips)\n"
+	gentleAIRecord = "    {\n      \"name\": \"gentle-ai\",\n      \"ok\": true,\n      \"detail\": \"not installed (review-models skips)\"\n    },\n"
+)
+
+// DropGentleAICheck removes one gentle-ai doctor line or JSON record from recorded stdout, and
+// reports whether it removed one. Anything else is unchanged.
+func DropGentleAICheck(stdout string) (string, bool) {
+	for _, check := range []string{gentleAILine, gentleAIRecord} {
+		if strings.HasPrefix(stdout, check) {
+			return stdout[len(check):], true
+		}
+		if i := strings.Index(stdout, "\n"+check); i >= 0 {
+			return stdout[:i+1] + stdout[i+1+len(check):], true
+		}
+	}
+	return stdout, false
+}
 
 // Normalizer rewrites recorded text into environment-independent form.
 // It is built per scenario and accumulates the sha map as files are seen.
@@ -196,10 +237,16 @@ func CommandPhrases(s string) string {
 	return commandPhrases.Replace(s)
 }
 
+// GentleAITexts writes the Pi subagents detail and the end of the ladder skill as TypeScript 0.26
+// recorded them, with their Gentle AI mentions.
+func GentleAITexts(s string) string {
+	return gentleAITexts.Replace(s)
+}
+
 // Recorded applies the rules that turn Go's texts into the recorded ones: ModelIDs, then
-// CommandPhrases.
+// CommandPhrases, then GentleAITexts.
 func Recorded(s string) string {
-	return CommandPhrases(ModelIDs(s))
+	return GentleAITexts(CommandPhrases(ModelIDs(s)))
 }
 
 var usageGuideRe = regexp.MustCompile(`(Run agent-config --help for usage\.\n)Read the guide: agi guide [a-z][a-z-]*\n\z`)
@@ -210,7 +257,7 @@ func UsageGuideLine(stderr string) string {
 	return usageGuideRe.ReplaceAllString(stderr, "$1")
 }
 
-// base applies rules 1-4, the model-id rule and the command-name rule.
+// base applies rules 1-4, the model-id rule, the command-name rule and the Gentle AI text rule.
 func (n *Normalizer) base(s string) string {
 	s = n.paths.Replace(s)
 	s = stampRe.ReplaceAllStringFunc(s, n.stampToken)

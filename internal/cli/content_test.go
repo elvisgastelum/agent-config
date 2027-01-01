@@ -357,14 +357,17 @@ func TestDoctorMatchesGoldenWithoutNodeCheck(t *testing.T) {
 	}
 	home := contentEnv(t)
 	out := runOK(t, "doctor")
-	golden := expand(readGolden(t, "content-empty/05-doctor/stdout"), home)
-	_, rest, _ := strings.Cut(golden, "\n")
+	text := expand(readGolden(t, "content-empty/05-doctor/stdout"), home)
+	_, rest, _ := strings.Cut(text, "\n")
+	// agi has no gentle-ai check either.
+	rest, _ = golden.DropGentleAICheck(rest)
 	if out != rest {
 		t.Errorf("doctor:\n got: %q\nwant: %q", out, rest)
 	}
 
 	got := parseJSON(t, runOK(t, "doctor", "--json"))
-	want := parseJSON(t, expand(readGolden(t, "content-empty/06-doctor-json/stdout"), home))
+	recorded, _ := golden.DropGentleAICheck(readGolden(t, "content-empty/06-doctor-json/stdout"))
+	want := parseJSON(t, expand(recorded, home))
 	wantChecks, _ := want["checks"].([]any)
 	if len(wantChecks) == 0 {
 		t.Fatal("golden has no checks")

@@ -17,7 +17,7 @@ func winEnv(t *testing.T, vars map[string]string) *env {
 	return e
 }
 
-var baselineNames = []string{"claude", "opencode", "codex", "pi", "fake-before-gentle", "gentle-ai", "managed files", "installed version"}
+var baselineNames = []string{"claude", "opencode", "codex", "pi", "fake-before-managed", "managed files", "installed version"}
 
 func TestDoctorWindowsOtherOSUnchanged(t *testing.T) {
 	for _, goos := range []string{"linux", "darwin"} {
@@ -33,7 +33,7 @@ func TestDoctorWindowsOtherOSUnchanged(t *testing.T) {
 func TestDoctorWindowsNames(t *testing.T) {
 	e := winEnv(t, nil)
 	e.found["claude"] = true
-	want := []string{"claude", "opencode", "codex", "pi", "fake-before-gentle", "gentle-ai", "git bash", "managed files", "installed version"}
+	want := []string{"claude", "opencode", "codex", "pi", "fake-before-managed", "git bash", "managed files", "installed version"}
 	if got := names(doctor(t, e)); !slices.Equal(got, want) {
 		t.Fatalf("names = %v, want %v", got, want)
 	}

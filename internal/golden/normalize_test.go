@@ -179,6 +179,50 @@ func TestNormalizerCommandPhrasesLearnDigest(t *testing.T) {
 	}
 }
 
+func TestNormalizerGentleAITexts(t *testing.T) {
+	n, _ := newTestNormalizer(t)
+	const (
+		pi   = "install a Pi subagent extension so Pi can call ladder agents"
+		rule = "4. Do not climb for speed. A wrong cheap answer that you then verify still costs less than starting high."
+	)
+	if got, want := n.Text(pi), "install a Pi subagent extension (for example gentle-pi) so Pi can call ladder agents"; got != want {
+		t.Errorf("Text(%q) = %q, want %q", pi, got, want)
+	}
+	got := n.Text(rule)
+	if !strings.HasPrefix(got, rule+"\n\n## Gentle AI reviews\n\nGentle AI review agents (") || !strings.HasSuffix(got, "before capturing the result.") {
+		t.Errorf("Text(%q) = %q, want the Gentle AI section after it", rule, got)
+	}
+	for _, near := range []string{
+		got,
+		"install a Pi subagent extension so Pi can call agents",
+		"4. Do not climb for speed.",
+	} {
+		if got := n.Text(near); got != near {
+			t.Errorf("Text(%q) = %q, want it unchanged", near, got)
+		}
+	}
+}
+
+func TestDropGentleAICheck(t *testing.T) {
+	const other = "ok   git                found\n"
+	for _, tt := range []struct {
+		name, in, want string
+		dropped        bool
+	}{
+		{"line", other + gentleAILine + other, other + other, true},
+		{"first line", gentleAILine + other, other, true},
+		{"record", "  [\n" + gentleAIRecord + "  ]\n", "  [\n  ]\n", true},
+		{"one of two", gentleAILine + gentleAILine, gentleAILine, true},
+		{"not at a line start", "x" + gentleAILine, "x" + gentleAILine, false},
+		{"other detail", "ok   gentle-ai          installed (review-models applies)\n", "ok   gentle-ai          installed (review-models applies)\n", false},
+	} {
+		got, dropped := DropGentleAICheck(tt.in)
+		if got != tt.want || dropped != tt.dropped {
+			t.Errorf("%s: DropGentleAICheck = %q, %v; want %q, %v", tt.name, got, dropped, tt.want, tt.dropped)
+		}
+	}
+}
+
 func TestRulesTokens(t *testing.T) {
 	if len(Rules()) == 0 {
 		t.Fatal("no rules")
