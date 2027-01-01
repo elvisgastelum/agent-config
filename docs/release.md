@@ -199,8 +199,9 @@ than publish a release it cannot attest. Only tags whose `.goreleaser.yaml` has 
 cut after RIG-55 merged) are releasable; the workflow refuses older ones. It
 resolves the tag with `tools/release/releasetag` (see above), takes the release
 notes from the `CHANGELOG.md` of the commit it releases
-([Release notes](#release-notes)), creates the tag when it numbered one, checks out that tag, runs `go vet ./...` and `go test ./...` (the
-hook timing test on its own, as `ci.yml` does), then
+([Release notes](#release-notes)), creates the tag when it numbered one, checks out that tag, runs `go vet ./...` and `go test ./...`
+(with 25 minutes for each package, and without the hook timing test, which `ci.yml` runs on every pull request and push: beside a run
+of `ci.yml` on the same host, both limits were too short for v0.38.0), then
 `goreleaser release --clean --release-notes <file>`, which signs `checksums.txt`
 with cosign. It then
 attests the archives and uploads the attestation bundle with `gh`. It runs on

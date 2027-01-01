@@ -1189,6 +1189,26 @@ func TestReleaseWorkflowSelfHosted(t *testing.T) {
 	}
 }
 
+// TestReleaseWorkflowTests: a release runs every test, with time for a busy host. It may leave out the hook timing test only
+// because ci.yml runs it on every pull request and push.
+func TestReleaseWorkflowTests(t *testing.T) {
+	runs := func(file, job string) string {
+		var b strings.Builder
+		for _, step := range releaseJobSteps(t, workflowJobs(t, file), job) {
+			run, _ := step["run"].(string)
+			b.WriteString(run + "\n")
+		}
+		return b.String()
+	}
+	if run := runs("release.yml", "goreleaser"); !strings.Contains(run, "go vet ./...\n") ||
+		!strings.Contains(run, "go test -timeout 25m -skip '^TestHookMedianRunTime$' ./...\n") {
+		t.Errorf("release.yml must run go vet and every test but the hook timing test, with -timeout 25m:\n%s", run)
+	}
+	if run := runs("ci.yml", "test"); !strings.Contains(run, "go test -count=1 -run '^TestHookMedianRunTime$' ./internal/cli") {
+		t.Errorf("ci.yml job test must run the hook timing test, which release.yml leaves out:\n%s", run)
+	}
+}
+
 // TestReleaseRunnerReserved fails when any workflow but release.yml names the
 // release runner label in a job's runs-on, so no pull request job can run on
 // the runner that holds the release signing identity. Hosted pull request jobs
