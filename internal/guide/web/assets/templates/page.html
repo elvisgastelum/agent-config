@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="{{.Lang}}" data-texts="{{.T.Script}}">
+{{template "head.html" . -}}
+<body>
+<a class="skip" href="#_main">{{.T.Skip}}</a>
+{{template "header.html" . -}}
+{{template "sidebar.html" . -}}
+<main id="_main">
+{{if .Home -}}
+{{template "home.html" . -}}
+{{- else -}}
+{{template "reading.html" . -}}
+{{- end -}}
+{{template "turn.html" . -}}
+</main>
+{{template "footer.html" . -}}
+</body>
+</html>

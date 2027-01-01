@@ -1,0 +1,8 @@
+<header>
+<a class="brand" href="{{.HomeHref}}">{{.T.Site}}</a>
+<button id="_menu" type="button" popovertarget="_nav">{{.T.Header.Contents}}</button>
+{{template "search.html" . -}}
+<button id="_theme" class="js-only" type="button" aria-label="{{.T.Header.DarkTheme}}">{{.T.Header.Dark}}</button>
+{{with .Languages}}<nav class="languages" aria-label="{{$.T.Header.Language}}">{{range .}}<a class="button" href="{{.Href}}" lang="{{.Lang}}" hreflang="{{.Lang}}">{{.Lang.Name}}</a>{{end}}</nav>
+{{end -}}
+</header>

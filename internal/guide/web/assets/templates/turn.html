@@ -1,0 +1,5 @@
+{{- if or .Prev .Next}}<nav class="turn" aria-label="{{.T.Reading.Turn}}">
+{{with .Prev}}<a rel="prev" href="{{.Href}}"><span>{{$.T.Reading.Previous}}</span> {{template "text" .Title}}</a>
+{{end}}{{with .Next}}<a rel="next" href="{{.Href}}"><span>{{$.T.Reading.Next}}</span> {{template "text" .Title}}</a>
+{{end}}</nav>
+{{end -}}

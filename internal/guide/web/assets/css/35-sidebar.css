@@ -1,0 +1,21 @@
+/* The contents: a panel behind a button on a narrow screen, a column on a wide one. */
+#_nav { font-size: 0.9375rem; line-height: 1.4; }
+#_nav ul { list-style: none; margin: 0; padding: 0; }
+#_nav li { margin: 0; }
+#_nav li ul { margin: 0 0 0.75rem; border-left: 1px solid var(--line); padding-left: 0.5rem; }
+#_nav a { display: block; padding: 0.35rem 0.6rem; border-radius: 5px; color: var(--text); text-decoration: none; }
+#_nav a:hover { text-decoration: underline; }
+#_nav a[aria-current] { background: var(--panel); color: var(--link); font-weight: 600; }
+#_nav[popover] {
+  inset: 0 auto 0 0;
+  width: min(20rem, 85vw);
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: var(--page);
+  color: var(--text);
+}
+#_nav::backdrop { background: var(--shade); }
