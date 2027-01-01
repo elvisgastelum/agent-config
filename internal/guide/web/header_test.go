@@ -36,12 +36,16 @@ func TestHeaderShell(t *testing.T) {
 		if strings.Count(text, `<div id="_panel" popover>`) != 1 || !strings.Contains(panel, `<nav id="_nav"`) {
 			t.Errorf("%s: want one menu panel with the contents", p)
 		}
+		// Without main, because the home page links to the code there too.
+		before, after, _ := strings.Cut(text, "<main ")
+		_, after, _ = strings.Cut(after, "</main>")
+		shell := before + after
 		for want, count := range map[string]int{
 			`popovertarget="_panel">`: 1,
 			`data-theme-toggle`:       2,
 			`<a class="button" href="https://github.com/elvisgastelum/agent-config">`: 2,
 		} {
-			if got := strings.Count(text, want); got != count {
+			if got := strings.Count(shell, want); got != count {
 				t.Errorf("%s: %d of %s, want %d", p, got, want, count)
 			}
 		}
