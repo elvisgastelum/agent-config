@@ -82,6 +82,9 @@ type Options struct {
 	// Windows cross-check uses it to set path separators aside, so its differences list holds
 	// only what is left.
 	Canonical func(key, text string) string
+	// RecordedStdout, when non-nil, rewrites the golden stdout of a step before Canonical, after
+	// Record; cmd is the text of the golden cmd file. The produced stdout is never rewritten.
+	RecordedStdout func(cmd, stdout string) string
 	// TranslateArgs, when non-nil, rewrites the golden cmd args before Run sees them. Replays
 	// against the real CLI set it to tsrename.Args; playback fakes keyed by the recorded args
 	// leave it nil. It never touches recorded output.
@@ -700,6 +703,10 @@ func (r *replayer) replayStep(step string) ([]Difference, error) {
 		if err := r.record(step, stepDir, hasCmd, res, hasTree, snap, produced); err != nil {
 			return nil, fmt.Errorf("record: %w", err)
 		}
+	}
+	if it, ok := golden["stdout"]; ok && r.opts.RecordedStdout != nil {
+		it.text = r.opts.RecordedStdout(cmd, it.text)
+		golden["stdout"] = it
 	}
 	if r.opts.Canonical != nil {
 		for _, m := range []map[string]item{golden, produced} {

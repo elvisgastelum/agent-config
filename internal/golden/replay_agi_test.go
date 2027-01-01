@@ -207,6 +207,7 @@ func TestReplayRealAgi(t *testing.T) {
 				}
 				if winGoldens {
 					opts.Differences = []Entry{}
+					opts.RecordedStdout = dropRecordedGentleAI
 					opts.SeedDir = filepath.Join(repo, "testdata", "golden", group)
 				}
 				rep, err := Replay(opts)
@@ -290,14 +291,15 @@ func TestWindowsGoldensJustified(t *testing.T) {
 				t.Run(group+"/"+scenario, func(t *testing.T) {
 					t.Parallel()
 					rep, err := Replay(Options{
-						GoldenDir:     goldenDir,
-						SeedDir:       filepath.Join(repo, "testdata", "golden", group),
-						Canonical:     windowsCanonical,
-						Differences:   entries,
-						Scenario:      scenario,
-						Run:           agiRunner(bin),
-						Version:       replayVersion,
-						TranslateArgs: tsrename.Args,
+						RecordedStdout: dropRecordedGentleAI,
+						GoldenDir:      goldenDir,
+						SeedDir:        filepath.Join(repo, "testdata", "golden", group),
+						Canonical:      windowsCanonical,
+						Differences:    entries,
+						Scenario:       scenario,
+						Run:            agiRunner(bin),
+						Version:        replayVersion,
+						TranslateArgs:  tsrename.Args,
 
 						WithoutReviewModels: true,
 					})

@@ -45,7 +45,7 @@ func TestDoctorBaseline(t *testing.T) {
 	e.a.GOOS = "linux"
 	e.found["claude"] = true
 	checks := doctor(t, e)
-	want := []string{"claude", "opencode", "codex", "pi", "fake-before-gentle", "gentle-ai", "managed files", "installed version"}
+	want := []string{"claude", "opencode", "codex", "pi", "fake-before-managed", "managed files", "installed version"}
 	if got := names(checks); !slices.Equal(got, want) {
 		t.Fatalf("names = %v, want %v", got, want)
 	}
@@ -60,9 +60,6 @@ func TestDoctorBaseline(t *testing.T) {
 		if c := byName[n]; c.OK || c.Detail != "not installed" {
 			t.Errorf("%s = %+v", n, c)
 		}
-	}
-	if c := byName["gentle-ai"]; !c.OK || c.Detail != "not installed (review-models skips)" {
-		t.Errorf("gentle-ai = %+v", c)
 	}
 	if c := byName["managed files"]; !c.OK || c.Detail != "all as installed" {
 		t.Errorf("managed files = %+v", c)
@@ -160,11 +157,41 @@ func TestDoctorProjectHooksOnceForTwoSpellings(t *testing.T) {
 	}
 }
 
+func TestDoctorPiSubagents(t *testing.T) {
+	e := newEnv(t)
+	settings := filepath.Join(e.a.Paths().PiDir(), "settings.json")
+	put(t, settings, `{"packages":["npm:gentle-pi"]}`)
+	got := find(doctor(t, e), "pi subagents")
+	want := "install a Pi subagent extension so Pi can call ladder agents"
+	if len(got) != 1 || got[0].OK || got[0].Detail != want {
+		t.Errorf("gentle-pi only = %+v", got)
+	}
+	put(t, settings, `{"packages":["npm:pi-subagents"]}`)
+	got = find(doctor(t, e), "pi subagents")
+	if len(got) != 1 || !got[0].OK || got[0].Detail != "subagent support found" {
+		t.Errorf("pi-subagents = %+v", got)
+	}
+}
+
+func TestDoctorDrift(t *testing.T) {
+	e := newEnv(t)
+	install(t, e, cfgWith(entry("fake-skill", "", tiers.Claude)), nil)
+	put(t, skillPath(e, tiers.Claude, ""), "edited")
+	got := find(doctor(t, e), "managed files")
+	want := "1 changed or missing; run `agent-config install` to reapply"
+	if len(got) != 1 || got[0].OK || got[0].Detail != want {
+		t.Errorf("managed files = %+v", got)
+	}
+}
+
 func TestRegisterCheck(t *testing.T) {
-	checks := doctor(t, newEnv(t))
+	e := newEnv(t)
+	// Windows has git bash between the fake check and managed files.
+	e.a.GOOS = "linux"
+	checks := doctor(t, e)
 	names := names(checks)
-	i := slices.Index(names, "fake-before-gentle")
-	if i < 0 || i+1 >= len(names) || names[i+1] != "gentle-ai" {
+	i := slices.Index(names, "fake-before-managed")
+	if i < 0 || i+1 >= len(names) || names[i+1] != "managed files" {
 		t.Errorf("names = %v", names)
 	}
 	defer func() {
@@ -172,5 +199,5 @@ func TestRegisterCheck(t *testing.T) {
 			t.Error("a duplicate name did not panic")
 		}
 	}()
-	app.RegisterCheck("gentle-ai", app.OrderGentleAI, func(app.DoctorEnv) ([]app.Check, error) { return nil, nil })
+	app.RegisterCheck("managed files", app.OrderManagedFiles, func(app.DoctorEnv) ([]app.Check, error) { return nil, nil })
 }
