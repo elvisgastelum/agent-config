@@ -1,0 +1,11 @@
+{
+  "detail": "startup/reapply.go:197-205 does not save config.json when no file changes",
+  "id": 943067773351643702,
+  "kind": "red_flag",
+  "lens": "risk",
+  "recommendation": "save when retired keys were dropped; test upgrade with no file changes",
+  "resolution": "recommended fix accepted by user; becomes done-when criteria",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "retired keys would stay, against the delete decision"
+}

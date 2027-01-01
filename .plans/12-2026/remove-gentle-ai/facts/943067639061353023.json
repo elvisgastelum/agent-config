@@ -1,0 +1,6 @@
+{
+  "fact": "CLI --review flag and TUI review steps",
+  "id": 943067639061353023,
+  "source": "internal/app/install.go:35,125-135,171; internal/cli/install.go:288; parseargs.go:31; help.go:22,25; internal/tui/ladder/ladder.go:34,207-234,427-459",
+  "topic": "code"
+}

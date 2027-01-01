@@ -1,0 +1,6 @@
+{
+  "fact": "review-models component writes models for gentle-ai review-* agents (Claude, Pi, opencode.json, ~/.pi/gentle-ai/models.json)",
+  "id": 943067639061225021,
+  "source": "internal/runtimes/review.go:14-67; runtimes.go:28-31,137; tiers.go:80-93,151-176",
+  "topic": "code"
+}

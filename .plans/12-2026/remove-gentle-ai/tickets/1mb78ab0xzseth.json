@@ -1,0 +1,11 @@
+{
+  "done_when": "- In planning mode, git add and git commit succeed when everything added and committed is under .plans/\n- A commit is refused when any staged file is outside .plans/, also with -a, a pathspec or --amend\n- push, reset, checkout, switch, rebase, merge and branch changes stay blocked\n- The planning skill says to commit the plan before the stop line and names the branch in its report\n- Guard tests cover the allowed and refused forms, and go test ./... passes",
+  "epic_id": null,
+  "id": "1mb78ab0xzseth",
+  "kind": "story",
+  "outcome": "A planning session can commit the files of its plan, so a fresh session or worktree on that branch can continue it. Every other change stays blocked.",
+  "size": "P3",
+  "title": "Let a planning session commit its own plan",
+  "touches": "internal/hooks/planningguard, the planning action content, guide book, testdata/differences",
+  "tracker_id": null
+}

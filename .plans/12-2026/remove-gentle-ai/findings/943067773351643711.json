@@ -1,0 +1,11 @@
+{
+  "detail": "Engram deletion on the Mac cannot be undone and nothing is inventoried yet",
+  "id": 943067773351643711,
+  "kind": "risk",
+  "lens": "scope",
+  "recommendation": "list exact paths, packages, services, MCP entries, shell lines first; reapply new agi before uninstalling gentle-ai",
+  "resolution": "recommended fix accepted by user; becomes done-when criteria",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "wrong paths could be deleted"
+}

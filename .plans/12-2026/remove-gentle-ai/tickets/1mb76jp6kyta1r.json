@@ -1,0 +1,11 @@
+{
+  "done_when": "- CHANGELOG.md has a section for the new tag, committed before tagging, with upgrade notes: review-models and reviewTiers are removed and undone on upgrade, --review now fails, gentle-pi no longer counts as a Pi subagent extension\n- The manual workflows that docs/release.md asks for are dispatched on the commit to release, and the Windows run is green before the tag is pushed\n- The tag is pushed and release.yml is dispatched as docs/release.md says, and the run publishes the release\n- docs/release.md has a new row under Release runs with tag, date, commit, run and result, merged by PR\n- Every dispatched manual run is green before the tag is pushed, or its failure is explained in the release run row",
+  "epic_id": null,
+  "id": "1mb76jp6kyta1r",
+  "kind": "story",
+  "outcome": "A published stable release carries the removal and tells users what changes on upgrade.",
+  "size": "P2",
+  "title": "Release the Gentle AI removal as the next stable version",
+  "touches": "CHANGELOG.md, docs/release.md, git tags, GitHub release workflows",
+  "tracker_id": null
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "Yes, remove all of it; agi ladder-reviewer agents and agi run delegate review stay",
+  "decided_by": "user",
+  "id": 943067728627610437,
+  "question": "Remove the whole review-models feature?",
+  "topic": "scope",
+  "why": "it exists only for Gentle AI"
+}

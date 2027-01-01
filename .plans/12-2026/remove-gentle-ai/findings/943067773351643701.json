@@ -1,0 +1,11 @@
+{
+  "detail": "plan.go:141-143 skips records of components not in cfg.Components, so dropped review-models records are never undone (the earlier upgrade fact is wrong)",
+  "id": 943067773351643701,
+  "kind": "red_flag",
+  "lens": "risk",
+  "recommendation": "always plan removal for exactly review-models; test Claude, OpenCode, Pi: restored, user edit kept, file missing",
+  "resolution": "recommended fix accepted by user; becomes done-when criteria",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "old models stay in agent files and opencode.json; doctor can report drift install cannot fix"
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "Usage error saying they were removed",
+  "decided_by": "user",
+  "id": 943067728627726359,
+  "question": "What do old --review and --component=review-models do?",
+  "topic": "flags",
+  "why": "nothing fails silently"
+}

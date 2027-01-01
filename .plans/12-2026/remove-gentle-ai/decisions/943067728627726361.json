@@ -1,0 +1,8 @@
+{
+  "answer": "This Linux machine and the personal Mac (ssh personal)",
+  "decided_by": "user",
+  "id": 943067728627726361,
+  "question": "Which machines are cleaned?",
+  "topic": "machines",
+  "why": "planning cannot ssh, so the Mac inventory is part of the work"
+}

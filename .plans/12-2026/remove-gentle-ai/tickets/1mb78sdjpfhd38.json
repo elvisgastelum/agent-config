@@ -1,0 +1,11 @@
+{
+  "done_when": "- The doctor has no gentle-ai line and gentle-pi is no longer accepted as a Pi subagent extension\n- The texts in internal/app/doctor.go, internal/ops/frontmatter.go and content/ladder/skill.md.tmpl that recommend gentle-pi or blame gentle-ai sync are neutral\n- Golden differences use narrow normalisation rules, never whole-output ignores; checkDoctorOutput accepts only the missing gentle-ai line; no TypeScript or Windows golden is edited\n- testdata/differences/windows/doctor-windows.yaml and its generated page no longer refer to the gentle-ai line\n- internal/ops/testdata/expected.json stays unedited and its test maps only the gentle-ai sync note\n- go vet ./... and go test ./... pass",
+  "epic_id": null,
+  "id": "1mb78sdjpfhd38",
+  "kind": "story",
+  "outcome": "agi no longer checks for or recommends Gentle AI",
+  "size": "P3",
+  "title": "Drop the Gentle AI doctor check and wording",
+  "touches": "internal/app/doctor, internal/ops, content/ladder, internal/golden, testdata/differences, docs",
+  "tracker_id": null
+}

@@ -1,0 +1,6 @@
+{
+  "fact": "installed skill text and docs mention gentle-ai",
+  "id": 943067639061482799,
+  "source": "content/ladder/skill.md.tmpl:127-129; internal/guide/book/pages; docs/json; docs/differences/windows",
+  "topic": "docs"
+}

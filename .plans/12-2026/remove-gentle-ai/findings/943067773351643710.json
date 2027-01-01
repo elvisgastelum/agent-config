@@ -1,0 +1,11 @@
+{
+  "detail": "doctor.go:150 piSubagentRe accepts gentle-pi as a Pi subagent extension",
+  "id": 943067773351643710,
+  "kind": "gap",
+  "lens": "design",
+  "recommendation": "decide",
+  "resolution": "recommended fix accepted by user; becomes done-when criteria",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "dropping it could warn existing Pi users"
+}
