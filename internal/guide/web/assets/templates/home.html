@@ -1,7 +1,7 @@
 {{template "hero-art.html" . -}}
-<h1>{{.T.Home.Title}}</h1>
+<h1 class="gradient-text">{{.T.Home.Title}}</h1>
 <p class="lead">{{.T.Home.Lead}}</p>
-<p><a class="button" href="{{.EPUB}}" download>{{.T.EPUB}}</a> {{.T.Home.ToRead}}</p>
+<p><a class="button primary" href="{{.EPUB}}" download>{{.T.EPUB}}</a> {{.T.Home.ToRead}}</p>
 <p>{{.T.Home.Text}}</p>
 {{template "install.html" . -}}
 {{with .Home.First}}<h2>{{$.T.Home.Start}}</h2>

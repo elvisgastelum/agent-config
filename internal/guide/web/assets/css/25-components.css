@@ -1,0 +1,31 @@
+/* What all areas share: .button, .primary, .search-box, .card and .gradient-text. */
+button, .button, .search-box {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-2);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+}
+button { cursor: pointer; }
+.button { display: inline-block; text-decoration: none; }
+button:hover, .button:hover, button[aria-pressed="true"] { background: var(--panel); border-color: var(--text); }
+
+/* The one action of a place that matters most, beside button or .button. */
+.primary, .primary:hover {
+  border-color: transparent;
+  background: var(--gradient) border-box;
+  color: var(--on-gradient);
+  font-weight: 600;
+}
+.primary:hover { text-decoration: underline; }
+
+/* A field to search in, or a button that looks like one and opens the search. */
+.search-box { text-align: start; }
+button.search-box { color: var(--muted); }
+button.search-box:hover { color: var(--text); }
+
+.card { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-3); background: var(--card); }
+
+/* For a large text of one line or two. */
+.gradient-text { width: fit-content; background: var(--gradient); background-clip: text; color: transparent; }

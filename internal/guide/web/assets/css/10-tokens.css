@@ -1,16 +1,55 @@
-/* Every color, for the light and the dark theme. A test computes the contrast of the texts. */
+/* The design, drawn for the dark theme first. Tests compute the contrast of the colors, and hold every length to
+   a grid of 4px (1rem is 16px): only a border may have 1px. Only transform and opacity may move.
+   The grid also holds for the widths in @media, which cannot read a token. */
 :root {
-  color-scheme: light dark;
-  --page: light-dark(#ffffff, #14181d);
-  --panel: light-dark(#f2f5f7, #1f252c);
-  --mark: light-dark(#fdeaa8, #55480f);
-  --text: light-dark(#1d242b, #e4e8ec);
-  --muted: light-dark(#55606b, #a6b0ba);
-  --link: light-dark(#0b5a80, #82c8ee);
-  --right: light-dark(#176339, #83d4a4);
-  --wrong: light-dark(#9c2f1b, #f4a895);
-  --line: light-dark(#cfd6dc, #3b444e);
-  --shade: light-dark(#00000066, #000000a6);
+  color-scheme: dark light;
+
+  /* Colors: for the light and the dark theme, in this order because light-dark() wants it. */
+  --page: light-dark(#f8f9fd, #06080c);
+  --panel: light-dark(#eceff8, #0b0e14);
+  --card: light-dark(#ffffff, #121826);
+  --border: light-dark(#c6cde0, #3a4360);
+  --text: light-dark(#141927, #eef1f8);
+  --muted: light-dark(#4f5970, #a9b3c9);
+  --link: light-dark(#4b38c8, #ab9fff);
+  --right: light-dark(#0d6644, #6fe0b5);
+  --wrong: light-dark(#a32d18, #ffa899);
+  --mark: light-dark(#fdeaa8, #4d4212);
+  --shade: light-dark(#14192766, #000000b3);
+
+  /* The accent: behind text in the color on-gradient, or as the color of a large text. */
+  --gradient-start: light-dark(#5b46dc, #8b7bff);
+  --gradient-end: light-dark(#0a7263, #3ee0c8);
+  --on-gradient: light-dark(#ffffff, #0b0e14);
+  --gradient: linear-gradient(90deg, var(--gradient-start), var(--gradient-end));
+
+  /* Scales: the number of a token counts steps of 4px, so space-4 is 16px. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --radius-1: 0.25rem;
+  --radius-2: 0.5rem;
+  --radius-3: 0.75rem;
+  --icon-4: 1rem;
+  --icon-6: 1.5rem;
+  --font-3: 0.75rem;
+  --font-4: 1rem;
+  --font-5: 1.25rem;
+  --font-6: 1.5rem;
+  --font-8: 2rem;
+  --font-12: 3rem;
+  --line-4: 1rem;
+  --line-6: 1.5rem;
+  --line-7: 1.75rem;
+  --line-8: 2rem;
+  --line-10: 2.5rem;
+  --line-14: 3.5rem;
+  --ring: 0.25rem;
 }
 /* The switch. Without it the theme is that of the system. */
 :root[data-theme="light"] { color-scheme: light; }

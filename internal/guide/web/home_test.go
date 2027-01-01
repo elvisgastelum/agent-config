@@ -17,7 +17,7 @@ func TestHome(t *testing.T) {
 	if got := targets("index.html", list); !found || !slices.Equal(got, want) {
 		t.Errorf("where to start = %v, want %v", got, want)
 	}
-	if button := `<a class="button" href="` + EPUBName(book.English) + `" download>`; !strings.Contains(top, button) {
+	if button := `<a class="button primary" href="` + EPUBName(book.English) + `" download>`; !strings.Contains(top, button) {
 		t.Errorf("no %s above where to start", button)
 	}
 }

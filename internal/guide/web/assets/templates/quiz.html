@@ -1,12 +1,12 @@
 {{- with .Questions}}<section class="quiz" data-page="{{$.PageKey}}" aria-labelledby="_questions">
 <h2 id="_questions">{{$.T.Quiz.Questions}}</h2>
 <p class="js-only">{{$.T.Quiz.Private}}</p>
-{{range .}}<form data-key="{{.Key}}" autocomplete="off">
+{{range .}}<form data-key="{{.Key}}" class="card" autocomplete="off">
 <fieldset>
 <legend>{{template "text" .Question.Question}}</legend>
 {{range .Answers}}<label><input type="radio" name="answer" required{{if .Correct}} data-correct{{end}}> <span>{{template "text" .Text}}</span></label>
 {{end}}</fieldset>
-<button class="js-only">{{$.T.Quiz.Check}}</button>
+<button class="primary js-only">{{$.T.Quiz.Check}}</button>
 <p class="result"></p>
 <details>
 <summary>{{$.T.Quiz.Explained}}</summary>

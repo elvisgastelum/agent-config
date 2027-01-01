@@ -2,7 +2,7 @@
 {
   const most = 20; // results shown
   // Not of the type search: there Escape empties the field and leaves the dialog open.
-  const input = el('input', { type: 'text', id: '_words', autocomplete: 'off', spellcheck: false });
+  const input = el('input', { type: 'text', id: '_words', className: 'search-box', autocomplete: 'off', spellcheck: false });
   const close = el('button', { type: 'button' }, texts.close);
   const count = el('p', { className: 'count' });
   const list = el('ul', { className: 'pages' });

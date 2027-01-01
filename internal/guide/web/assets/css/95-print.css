@@ -3,4 +3,7 @@
   header, footer, #_nav[popover], .turn, .quiz, .code button { display: none; }
   pre { white-space: pre-wrap; }
   .table { overflow: visible; }
+  /* Browsers leave out backgrounds on paper. */
+  .primary, .primary:hover { border-color: var(--muted); background: none; color: var(--text); }
+  .gradient-text { background: none; color: var(--text); }
 }

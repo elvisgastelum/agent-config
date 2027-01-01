@@ -1,4 +1,4 @@
 .pages { list-style: none; padding: 0; }
-.pages li { padding: 0.65rem 0; margin: 0; border-top: 1px solid var(--line); }
+.pages li { margin: 0 0 var(--space-3); }
 .pages a { font-weight: 600; }
-.pages span { display: block; color: var(--muted); font-size: 0.9375rem; line-height: 1.5; }
+.pages span { display: block; color: var(--muted); }

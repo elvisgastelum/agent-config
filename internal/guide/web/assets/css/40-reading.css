@@ -1,5 +1,5 @@
 main { max-width: 42rem; min-width: 0; }
-.lead { color: var(--muted); font-size: 1.1875rem; line-height: 1.5; }
-.section { margin: 1.5rem 0 -1rem; font-size: 0.9375rem; }
-.note { padding: 0.6rem 0.9rem; background: var(--panel); border-left: 3px solid var(--muted); }
-.section + .note { margin-top: 1.5rem; }
+.lead { color: var(--muted); font-size: var(--font-5); line-height: var(--line-7); }
+.section { margin: var(--space-6) 0 calc(-1 * var(--space-4)); }
+.note { padding: var(--space-2) var(--space-4); background: var(--card); border-left: var(--space-1) solid var(--muted); }
+.section + .note { margin-top: var(--space-6); }
