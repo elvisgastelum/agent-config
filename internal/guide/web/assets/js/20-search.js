@@ -5,15 +5,21 @@
   const input = el('input', { type: 'text', id: '_words', className: 'search-box', autocomplete: 'off', spellcheck: false });
   const close = el('button', { type: 'button' }, texts.close);
   const count = el('p', { className: 'count' });
-  const list = el('ul', { className: 'pages' });
-  const form = el('form', {}, el('label', { htmlFor: '_words' }, texts.search), input, close);
-  const dialog = el('dialog', {}, form, count, list);
+  const hint = el('p', { className: 'hint', hidden: true });
+  const status = el('div', {}, count, hint);
+  const list = el('div', { className: 'pages' });
+  const scroller = el('div', { className: 'found' }, status, list);
+  const icon = document.querySelector('[data-search] svg').cloneNode(true);
+  const form = el('form', {}, el('label', { htmlFor: '_words', className: 'unseen' }, texts.search), icon, input, close);
+  const dialog = el('dialog', {}, form, scroller);
   dialog.setAttribute('aria-label', texts.search);
   dialog.setAttribute('closedby', 'any'); // a click beside it closes it
-  count.setAttribute('role', 'status');
+  status.setAttribute('role', 'status');
   document.body.append(dialog);
 
   let rank = null; // the search in the index
+  let loading = null; // the one load on its way
+  let latest = 0; // the number of the last search
   const load = async () => {
     const answer = await fetch(new URL('search.json', site));
     if (!answer.ok) throw new Error(answer.statusText);
@@ -56,37 +62,81 @@
     const { page, heading } = found;
     const link = el('a', { href: new URL(page.path + (heading ? `#${heading.id}` : ''), site) });
     link.append(...marked(page.title, marks));
-    if (heading) link.append(': ', ...marked(heading.text, marks));
-    return el('li', {}, link, ` ${texts.in} ${page.section} `, el('span', {}, ...marked(snippet(found, words, marks), marks)));
+    if (heading) {
+      const separator = el('span', {}, '›');
+      separator.setAttribute('aria-hidden', 'true');
+      // The spaces are outside of it, so that they part the two names for a screen reader too.
+      link.append(' ', separator, ' ', ...marked(heading.text, marks));
+    }
+    return el('li', {}, link, el('span', {}, ...marked(snippet(found, words, marks), marks)));
+  };
+
+  // grouped returns each section's heading and list of results.
+  const grouped = (results, words, marks) => {
+    // Groups come in the order of their best result and keep the rank order, so the first link is the best result.
+    const groups = new Map();
+    for (const found of results) {
+      const { section } = found.page;
+      if (!groups.has(section)) groups.set(section, []);
+      groups.get(section).push(found);
+    }
+    return [...groups].flatMap(([section, found], n) => {
+      const id = `_group-${n}`;
+      const items = el('ul', {}, ...found.map((one) => result(one, words, marks)));
+      items.setAttribute('aria-labelledby', id);
+      return [el('h2', { id }, section), items];
+    });
+  };
+
+  const advise = (text) => {
+    hint.textContent = text;
+    hint.hidden = !text;
   };
 
   const search = async () => {
-    if (!rank) count.textContent = texts.loading;
+    const mine = ++latest;
+    if (!rank) {
+      count.textContent = texts.loading;
+      advise('');
+    }
     try {
-      rank ??= await load();
+      rank ??= await (loading ??= load());
     } catch {
+      loading = null;
+      if (mine !== latest) return;
       count.textContent = texts.failed;
+      advise('');
       list.replaceChildren();
       return;
     }
-    // Read after the wait, so that the last thing typed counts.
+    // Only the last search shows results: another one would take the focus from a result.
+    if (mine !== latest) return;
     const words = fold(input.value.normalize('NFC')).split(/\s+/).filter(Boolean);
     const { results, marks } = rank(input.value);
     const said = { 0: texts.none, 1: texts.one }[results.length] ?? texts.many;
     const more = results.length > most ? texts.first : '';
     count.textContent = words.length ? filled(said, { n: results.length }) + filled(more, { n: most }) : '';
-    list.replaceChildren(...results.slice(0, most).map((found) => result(found, words, marks)));
+    advise(words.length ? (results.length ? '' : texts.tip) : texts.hint);
+    list.replaceChildren(...grouped(results.slice(0, most), words, marks));
+    scroller.scrollTop = 0;
   };
 
-  const open = () => {
+  const open = (opener) => {
     // The dialog gives the focus back on closing, so it must not remember an element in the closed menu.
     document.querySelector(':popover-open')?.hidePopover();
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      opener?.focus(); // Safari does not focus a clicked button, and the dialog gives the focus back to what had it
+      dialog.showModal();
+    }
+    input.focus();
     input.select();
     search();
   };
   // On the document, so that an element another part adds later opens it too.
-  document.addEventListener('click', (event) => event.target.closest('[data-search]') && open());
+  document.addEventListener('click', (event) => {
+    const opener = event.target.closest('[data-search]');
+    if (opener) open(opener);
+  });
   addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
@@ -106,6 +156,8 @@
     const at = stops.indexOf(document.activeElement);
     if (!step || at < 0) return;
     event.preventDefault();
-    stops[at + step]?.focus();
+    const next = stops[at + step];
+    next?.focus();
+    next?.closest('li')?.scrollIntoView({ block: 'nearest' }); // the whole row, not only its link
   });
 }

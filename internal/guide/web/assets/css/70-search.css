@@ -1,8 +1,26 @@
-dialog { width: min(40rem, 100vw - 1.5rem); max-height: 80vh; margin: 8vh auto auto; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-3); background: var(--card); color: var(--text); }
+dialog { width: min(40rem, 100vw - 1.5rem); max-height: 80vh; margin: 8vh auto auto; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-3); background: var(--card); color: var(--text); }
+/* Only when open: a display on the dialog would show it closed. */
+dialog[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: var(--shade); }
-dialog form { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
-dialog label { flex: 1 0 100%; font-weight: 600; }
+dialog form { display: flex; flex: none; align-items: center; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--border); }
+dialog form svg { flex: none; width: var(--icon-4); height: var(--icon-4); color: var(--muted); }
 dialog input { flex: 1; min-width: 0; }
-.count { margin: var(--space-2) 0; min-height: var(--line-6); color: var(--muted); }
+/* The only part that scrolls. */
+.found { min-height: 0; overflow-y: auto; padding: var(--space-4); }
+.count, .hint { margin: 0; color: var(--muted); }
+.found [role="status"] + .pages:not(:empty) { margin-top: var(--space-4); }
 dialog .pages { margin: 0; }
+dialog .pages h2 { margin: 0 0 var(--space-1); padding-inline: var(--space-3); color: var(--muted); font-size: var(--font-3); font-weight: 600; line-height: var(--line-4); }
+dialog .pages ul { list-style: none; margin: 0 0 var(--space-4); padding: 0; }
+dialog .pages ul:last-child { margin-bottom: 0; }
+dialog .pages li { position: relative; margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-2); }
+dialog .pages li:hover { background: var(--panel); }
+/* The link covers its row. The ring is inside it, so that the scroller does not cut it. */
+dialog .pages a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-2); }
+dialog .pages a:focus-visible { outline: none; }
+dialog .pages a:focus-visible::after { outline: var(--ring) solid var(--link); outline-offset: calc(-1 * var(--ring)); }
+dialog .pages a span { display: inline; color: var(--muted); }
 mark { background: var(--mark); color: var(--text); }
+/* Only transform: an accessibility check must not see half faded text. */
+@media (prefers-reduced-motion: no-preference) { dialog[open] { animation: search-in 0.15s ease-out; } }
+@keyframes search-in { from { transform: translateY(calc(-1 * var(--space-2))); } }
