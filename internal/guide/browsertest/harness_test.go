@@ -257,6 +257,12 @@ func open(t *testing.T, path string, v view) *page {
 	case response == nil || response.Status != http.StatusOK:
 		t.Fatalf("%s did not answer 200: %+v", url, response)
 	}
+	if !v.NoScript {
+		// A font that arrives late changes the size of the text, so measures wait for it.
+		if _, err := chromedp.Run(p.ctx, chromedp.Evaluate[bool](`document.fonts.ready.then(() => true)`, chromedp.EvalAwaitPromise)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	return p
 }
 

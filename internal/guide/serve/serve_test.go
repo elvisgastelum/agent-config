@@ -34,6 +34,7 @@ var site = fstest.MapFS{
 	"a.epub":          {Data: []byte("book")},
 	"a.json":          {Data: []byte("{}")},
 	"a.xhtml":         {Data: []byte("<html/>")},
+	"a.woff2":         {Data: []byte("font")},
 	"upper.CSS":       {Data: []byte("p{}")},
 	"picture.unknown": {Data: []byte(png)},
 }
@@ -155,6 +156,7 @@ func TestContentTypes(t *testing.T) {
 		{"/a.epub", "application/epub+zip"},
 		{"/a.json", "application/json"},
 		{"/a.xhtml", "application/xhtml+xml"},
+		{"/a.woff2", "font/woff2"},
 		{"/upper.CSS", "text/css; charset=utf-8"},
 		{"/picture.unknown", "image/png"},
 	}

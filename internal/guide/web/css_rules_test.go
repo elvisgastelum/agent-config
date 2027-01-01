@@ -22,6 +22,8 @@ var (
 	keyframes   = regexp.MustCompile(`^@(-\w+-)?keyframes\b`)
 	cssMath     = regexp.MustCompile(`\b(calc|min|max|clamp)\(`)
 	varUse      = regexp.MustCompile(`var\(\s*(--[\w-]+)`)
+	// cssSkipped finds comments and strings, whichever starts first.
+	cssSkipped = regexp.MustCompile(`(?s)/\*.*?\*/|"[^"]*"|'[^']*'`)
 )
 
 // cssNode is the start of a block, with its prelude as value, or a declaration with its name.
@@ -282,6 +284,40 @@ func tokenProblems(css string) []string {
 	return problems
 }
 
+// urlProblems finds what could load a file other than the two fonts of the site.
+func urlProblems(css string) []string {
+	var problems []string
+	for _, s := range cssSkipped.FindAllString(css, -1) {
+		if !strings.HasPrefix(s, "/*") && strings.Contains(s, "/*") {
+			problems = append(problems, s+": the start of a comment in a string hides what follows")
+		}
+	}
+	code := strings.ToLower(cssComment.ReplaceAllString(css, " "))
+	if strings.Contains(code, `\`) {
+		problems = append(problems, "a backslash can spell url( in another way")
+	}
+	for _, loads := range []string{"src(", "image-set(", "@import"} {
+		if strings.Contains(code, loads) {
+			problems = append(problems, loads+" loads a file")
+		}
+	}
+	fonts := []string{
+		`url("fonts/inter-latin.woff2") format("woff2")`,
+		`url("fonts/jetbrains-mono-latin.woff2") format("woff2")`,
+	}
+	allowed := 0
+	for _, n := range cssParse(css) {
+		if n.name == "src" && len(n.stack) > 0 && n.stack[len(n.stack)-1] == "@font-face" && slices.Contains(fonts, n.value) {
+			allowed++
+		}
+	}
+	// A count also finds a url( that is in no declaration, such as that of an @import.
+	if strings.Count(code, "url(") != allowed {
+		problems = append(problems, "url( is only for the src of an @font-face, with a font of the site")
+	}
+	return problems
+}
+
 // table checks that a rule accepts every good snippet and refuses every bad one.
 func table(t *testing.T, rule func(string) []string, good, bad []string) {
 	t.Helper()
@@ -349,6 +385,26 @@ func TestMotionProblems(t *testing.T) {
 }
 
 func TestMotion(t *testing.T) { everyPart(t, motionProblems) }
+
+func TestURLProblems(t *testing.T) {
+	const inter = `url("fonts/inter-latin.woff2") format("woff2")`
+	const mono = `url("fonts/jetbrains-mono-latin.woff2") format("woff2")`
+	face := func(src string) string { return `@font-face { font-family: "Inter"; src: ` + src + ` }` }
+	table(t, urlProblems, []string{
+		face(inter), face(mono) + face(inter), `/* url(x) \ src( */ a { color: red }`,
+	}, []string{
+		face(`url("data:font/woff2;base64,AA") format("woff2")`),
+		face(`url("https://example.com/inter.woff2") format("woff2")`),
+		face(`url("fonts/other.woff2") format("woff2")`),
+		face(inter + `, url("fonts/other.woff2")`),
+		face(`URL("fonts/inter-latin.woff2") format("woff2")`),
+		`a { background: url("fonts/inter-latin.woff2") }`, `a { src: ` + inter + ` }`,
+		`@font-face { a { src: ` + inter + ` } }`, `a { background: URL(icon.svg) }`,
+		`@import url("fonts/inter-latin.woff2");`, `a { background: u\72l(icon.svg) }`, `a { background: src("icon.svg") }`,
+		`@IMPORT "other.css";`, `a { background: Image-Set("icon.svg" 1x) }`,
+		`a { content: "/*" } b { background: url(icon.svg) } c { content: "*/" }`,
+	})
+}
 
 func TestTokenProblems(t *testing.T) {
 	table(t, tokenProblems, []string{

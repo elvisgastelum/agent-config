@@ -72,10 +72,11 @@ func TestContrast(t *testing.T) {
 		name, custom := strings.CutPrefix(n.name, "--")
 		switch {
 		case !custom || scaleToken.MatchString(n.name):
+		case name == "family-text" || name == "family-code": // TestFonts checks them
 		case name == "ring" && n.value == "0.25rem", name == "gradient" && n.value == gradient:
 		case !slices.Contains(known, name) || themes[0][name] == "":
 			t.Errorf("--%s: sort it into a list of this test and write it as light-dark() in the first :root, "+
-				"or make it a scale token, a ring of 0.25rem or the gradient %s", name, gradient)
+				"or make it a scale token, a font family, a ring of 0.25rem or the gradient %s", name, gradient)
 		}
 	}
 	for _, name := range known {

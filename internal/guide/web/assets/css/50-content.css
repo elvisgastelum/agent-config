@@ -1,4 +1,4 @@
-code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: inherit; }
+code { font-family: var(--family-code); font-size: inherit; }
 :not(pre) > code { padding: 0 var(--space-1); border-radius: var(--radius-1); background: var(--card); }
 code span { white-space: nowrap; }
 h1 > code, #_nav code, .pages a > code, .turn code { padding: 0; background: none; }

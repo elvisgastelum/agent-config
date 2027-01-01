@@ -6,7 +6,7 @@ body {
   padding: 0 var(--space-4);
   background: var(--page);
   color: var(--text);
-  font: var(--font-4)/var(--line-6) system-ui, sans-serif;
+  font: var(--font-4)/var(--line-6) var(--family-text);
   overflow-wrap: break-word;
 }
 
