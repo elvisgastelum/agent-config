@@ -1,0 +1,12 @@
+{
+  "created_at": "2027-01-02 01:36:39.659",
+  "done_when": "1) .plans/settings.json maps a host to github, gitlab, gitea or git, without a plan repo. 2) Publish detection uses that kind before any other step. 3) git gives the Unavailable error with the manual steps; an unknown kind is refused with a message that names the allowed ones. 4) A host with logins in several tools publishes once the kind is set. 5) Tests cover each case with a fake runner. 6) make test passes.",
+  "epic_id": "PSC-B6XSA",
+  "id": "PSC-F9GS5",
+  "kind": "story",
+  "outcome": "A repository without a plan repo can say in .plans/settings.json that a host is github, gitlab, gitea or plain git, and detection for publish --pr follows it.",
+  "size": "P2",
+  "title": "Set the forge of a host for plan publishing without a plan repo",
+  "touches": "internal/plansettings/settings.go, internal/provider/detect.go, their tests",
+  "tracker_id": null
+}

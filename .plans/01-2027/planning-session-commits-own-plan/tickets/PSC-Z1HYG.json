@@ -1,0 +1,12 @@
+{
+  "created_at": "2027-01-02 01:36:39.722",
+  "done_when": "1) Publish, publish again, cleanup and restore each run once on GitHub, GitLab and Gitea. 2) Windows CI was dispatched with gh workflow run ci.yml --ref <branch> and passes. 3) Failures are fixed or added to the plan as tickets. 4) A server that is not available is named to the user, never reported as verified.",
+  "epic_id": "PSC-B6XSA",
+  "id": "PSC-Z1HYG",
+  "kind": "story",
+  "outcome": "The PR form of plan publish has been run against real servers and Windows CI, and what failed is fixed or recorded.",
+  "size": "P2",
+  "title": "Verify plan publishing on real GitHub, GitLab and Gitea and on Windows CI",
+  "touches": "internal/provider, internal/planstore, only for fixes",
+  "tracker_id": null
+}
