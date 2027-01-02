@@ -4,13 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
+	"github.com/elvisgastelum/agent-config/internal/plansettings"
 )
 
 // sshRunner answers git with url and ssh with hostname or err. The tools of the tests start nothing.
@@ -61,10 +64,17 @@ func TestConnect(t *testing.T) {
 		host     string            // of the Forge
 		want     []string          // parts of the error
 		ssh      bool
+		only     string // the one tool that may be asked; "" for any
 	}{
 		{name: "setting beats github.com", url: "https://github.com/o/r", hosts: set(gitlab),
 			logins: logged{gitlab: "github.com"}, kind: gitlab, host: "github.com"},
-		{name: "plain git", url: url, hosts: set(planrepo.ProviderGit), want: []string{host + " is set to plain git"}},
+		{name: "plain git", url: url, hosts: set(planrepo.ProviderGit), logins: logged{gitlab: host, gitea: host},
+			want: []string{host + " is set to plain git", "push the branch and open the pull request by hand",
+				"under hosts in .plans/settings.json"}, only: "none"},
+		{name: "setting picks gitea of two logins", url: url, hosts: set(gitea), logins: logged{gitlab: host, gitea: host},
+			kind: gitea, host: host, only: "tea"},
+		{name: "setting picks gitlab of two logins", url: url, hosts: set(gitlab), logins: logged{gitlab: host, gitea: host},
+			kind: gitlab, host: host, only: "glab"},
 		{name: "unknown kind", url: url, hosts: set("other"), want: []string{"other", host}},
 		{name: "github.com", url: "https://github.com/o/r", logins: logged{github: "github.com"}, kind: github, host: "github.com"},
 		{name: "gitlab.com", url: "https://gitlab.com/o/r", logins: logged{gitlab: "gitlab.com"}, kind: gitlab, host: "gitlab.com"},
@@ -165,6 +175,9 @@ func TestConnect(t *testing.T) {
 				}
 			}
 			for call, n := range asked {
+				if name, _, _ := strings.Cut(call, " "); tc.only != "" && name != tc.only {
+					t.Errorf("%s asked, only %s may be", call, tc.only)
+				}
 				if n != 1 {
 					t.Errorf("%s asked %d times", call, n)
 				}
@@ -176,6 +189,32 @@ func TestConnect(t *testing.T) {
 				t.Errorf("ssh args = %v", r.ssh[0])
 			}
 		})
+	}
+}
+
+func TestConnectHostsOfTheSettings(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, plansettings.Dir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, plansettings.RepoFile), []byte(`{"hosts":{"git.example.com":"gitea"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := plansettings.Resolve(plansettings.Layers{RepoRoot: root, MainCheckout: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	saved := tools
+	t.Cleanup(func() { tools = saved })
+	tools = map[planrepo.Provider]Tool{}
+	for kind, name := range map[planrepo.Provider]string{planrepo.ProviderGitLab: "glab", planrepo.ProviderGitea: "tea"} {
+		tools[kind] = Tool{Name: name, Publisher: &Publisher{HasLogin: func(RunInput, string) (bool, error) { return true, nil }}}
+	}
+	f, err := Connect(context.Background(), &sshRunner{url: "https://git.example.com/o/r.git"}, root, s.Hosts)
+	if err != nil || f.Kind != planrepo.ProviderGitea {
+		t.Fatalf("forge = %+v, err = %v", f, err)
 	}
 }
 

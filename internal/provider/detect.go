@@ -20,6 +20,9 @@ var publicHosts = map[string]planrepo.Provider{
 	"gitea.com":  planrepo.ProviderGitea,
 }
 
+// setKindHint says where the kind of a host is set.
+const setKindHint = "set the kind of the host under hosts in .plans/settings.json"
+
 // Connect picks the tool that opens pull requests for the origin remote of the repo in dir. hosts is
 // as for PullRequests. The kind of a host comes from hosts, then from publicHosts, then from the one
 // tool that has a login for it; without any, GitHub is tried. An ssh alias stands for the host that ssh
@@ -126,7 +129,8 @@ func connect(ctx context.Context, r InputRunner, dir string, hosts map[string]pl
 	var asked []string // the tools that were asked which of them serves the host
 	switch {
 	case kind == planrepo.ProviderGit:
-		return nil, unavailable("%s is set to plain git", where)
+		return nil, unavailable("%s is set to plain git, so agi opens no pull request there; push the branch and open the pull request by hand, "+
+			"or set another kind for the host under hosts in .plans/settings.json", where)
 	case listed:
 		if _, ok := tools[kind]; !ok {
 			return nil, unavailable("this agi cannot open pull requests on %s (%s)", kind, where)
@@ -144,8 +148,8 @@ func connect(ctx context.Context, r InputRunner, dir string, hosts map[string]pl
 				answer := known.ask(t, candidate)
 				switch {
 				case answer.err != nil:
-					return nil, unavailable("agi cannot tell which tool serves %s: %s: %w; set the kind of the host in the settings",
-						where, t.Name, answer.err)
+					return nil, unavailable("agi cannot tell which tool serves %s: %s: %w; %s",
+						where, t.Name, answer.err, setKindHint)
 				case answer.missing:
 					asked = append(asked, t.Name+" (not installed)")
 					continue
@@ -156,8 +160,8 @@ func connect(ctx context.Context, r InputRunner, dir string, hosts map[string]pl
 				asked = append(asked, t.Name)
 			}
 			if len(found) > 1 {
-				return nil, unavailable("%s all have a login for %s; set the kind of the host in the settings",
-					strings.Join(names, ", "), where)
+				return nil, unavailable("%s all have a login for %s; %s",
+					strings.Join(names, ", "), where, setKindHint)
 			}
 			if len(found) == 1 {
 				kind, host, repo.Host = found[0], candidate, candidate
@@ -199,7 +203,7 @@ func connect(ctx context.Context, r InputRunner, dir string, hosts map[string]pl
 	case !answer.has:
 		hint := ""
 		if len(asked) > 0 {
-			hint = ", or set the kind of the host in the settings"
+			hint = ", or " + setKindHint
 		}
 		return nil, unavailable("no login for %s (tried %s); sign in with `%s`%s", where, tried, t.SignIn, hint)
 	}
