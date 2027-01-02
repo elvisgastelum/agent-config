@@ -1,0 +1,10 @@
+{
+  "answer": "A written plan is committed on its own plan branch, pushed and opened as a PR; the session asks only for the target branch",
+  "created_at": "2027-01-01 22:01:40.414",
+  "decided_by": "user",
+  "id": "PSC-VDRCQ",
+  "question": "Commit only or also push?",
+  "supersedes": "PSC-B7BRX",
+  "topic": "push",
+  "why": "Follows the plan PR decisions"
+}

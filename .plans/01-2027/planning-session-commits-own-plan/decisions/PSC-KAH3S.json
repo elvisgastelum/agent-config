@@ -1,0 +1,9 @@
+{
+  "answer": "No: commit only the plan folder and leave other changes, staged ones too, untouched",
+  "created_at": "2027-01-01 21:17:09.014",
+  "decided_by": "user",
+  "id": "PSC-KAH3S",
+  "question": "Do unrelated changes block publishing?",
+  "topic": "dirty-tree",
+  "why": "Work in progress must not block it"
+}

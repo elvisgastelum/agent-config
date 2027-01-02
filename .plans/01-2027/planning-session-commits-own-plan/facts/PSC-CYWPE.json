@@ -1,0 +1,7 @@
+{
+  "created_at": "2027-01-01 18:48:29.442",
+  "fact": "Guard turns on from the transcript (/planning or planning skill) and only a user-typed /prd or /sprint or a fresh session ends it; it has no notion of a finished plan",
+  "id": "PSC-CYWPE",
+  "source": "docs/planning-guard.md:9",
+  "topic": "guard"
+}

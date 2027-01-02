@@ -1,0 +1,10 @@
+{
+  "answer": "Same as everywhere: a plan PR; nothing is ever pushed to the session branch",
+  "created_at": "2027-01-01 22:01:40.416",
+  "decided_by": "user",
+  "id": "PSC-VW970",
+  "question": "What happens when planning runs on the default branch?",
+  "supersedes": "PSC-GZZQX",
+  "topic": "default-branch",
+  "why": "Superseded by every plan getting a PR"
+}

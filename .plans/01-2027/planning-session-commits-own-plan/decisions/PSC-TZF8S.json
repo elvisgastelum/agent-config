@@ -1,0 +1,9 @@
+{
+  "answer": "Only when plan status is written; agi refuses otherwise",
+  "created_at": "2027-01-01 18:51:03.765",
+  "decided_by": "user",
+  "id": "PSC-TZF8S",
+  "question": "When may a planning session commit?",
+  "topic": "when",
+  "why": "Stops early commits"
+}

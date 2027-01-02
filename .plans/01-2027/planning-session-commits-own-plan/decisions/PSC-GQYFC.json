@@ -1,0 +1,9 @@
+{
+  "answer": "The session asks at publish time, offering the current branch, dev or development, and main or master",
+  "created_at": "2027-01-01 21:22:17.238",
+  "decided_by": "user",
+  "id": "PSC-GQYFC",
+  "question": "Which branch does the plan PR merge into?",
+  "topic": "pr-target",
+  "why": "User choice per plan"
+}

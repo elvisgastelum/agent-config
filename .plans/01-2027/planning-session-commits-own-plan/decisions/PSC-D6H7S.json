@@ -1,0 +1,9 @@
+{
+  "answer": "No: plan publish keeps its behavior; the plan PR is a new flag and during planning the guard allows only the flagged form",
+  "created_at": "2027-01-01 21:43:33.997",
+  "decided_by": "user",
+  "id": "PSC-D6H7S",
+  "question": "Does today publish change?",
+  "topic": "manual-publish",
+  "why": "No change for existing users"
+}

@@ -1,0 +1,12 @@
+{
+  "created_at": "2027-01-01 22:14:32.812",
+  "detail": "PSC-S4QE1 needs GitLab and Gitea tests from stories in the same wave",
+  "id": "PSC-6A2WF",
+  "kind": "gap",
+  "lens": "delivery",
+  "recommendation": "Test GitHub there; move others to PSC-QX6NA and block it on both",
+  "resolution": "PSC-S4QE1 tests GitHub only; GitLab and Gitea tests are in PSC-QX6NA, blocked by PSC-172FH and PSC-S6X79",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Unverifiable"
+}

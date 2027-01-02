@@ -1,0 +1,7 @@
+{
+  "created_at": "2027-01-01 18:48:29.447",
+  "fact": "Go, make test; CI runs vet and tests on Linux and Windows; denials pinned in hook_planningguard_test.go, planningguard_test.go and planning-guard-allowlist.json",
+  "id": "PSC-J2YZA",
+  "source": "internal/cli/hook_planningguard_test.go:119",
+  "topic": "tests"
+}

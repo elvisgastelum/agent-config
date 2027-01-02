@@ -1,0 +1,9 @@
+{
+  "answer": "Push a new commit to the same plan branch plan/<MM-yyyy>-<name> and update the PR; open a new PR only if the old one was merged or closed",
+  "created_at": "2027-01-01 21:43:33.996",
+  "decided_by": "user",
+  "id": "PSC-FQ374",
+  "question": "What happens when a published plan is published again?",
+  "topic": "republish",
+  "why": "One PR per plan"
+}

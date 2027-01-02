@@ -1,0 +1,12 @@
+{
+  "created_at": "2027-01-01 22:11:59.359",
+  "done_when": "1) The two flags are in the help, and --pr without --base, --base without --pr and --pr with --to are usage errors. Without --pr the output and exit codes are unchanged. 2) Solo local tracking and plan-repo plans refuse before any commit; shared git and Kaneo tracking publish. Each has a test. 3) The push names only the plan branch and never uses force, and a test checks the arguments. It runs from the temporary checkout, so pre-push hooks run. 4) The PR or MR goes into the chosen base; its body names the plan and its folder and has no Plan: line and no AI attribution. 5) A missing or signed-out tool, or an unknown host, is found after the commit and before the push: the commit stays on the local plan branch, nothing is pushed, and the exact push and PR steps are printed. 6) A failed push or pre-push hook keeps the commit and prints the same steps. A failed PR after a good push says that the branch is pushed and prints the PR step. All of these exit non-zero and keep the local plan files. 7) Running it again with an unchanged plan makes no second commit and does only the missing steps. 8) A plan branch on origin that already has a PR: with an unchanged plan the run reports the URL and makes nothing; with a changed plan it refuses with a clear message until the republish stories land. 9) The command table, the help tests and the es-MX help text match. 10) Tests cover the cases above with a fake gh (the GitLab and Gitea runs are tested in the cleanup story, which waits for both), from a linked worktree, in temporary repositories; make test passes on Linux and Windows CI.",
+  "epic_id": "PSC-B6XSA",
+  "id": "PSC-S4QE1",
+  "kind": "story",
+  "outcome": "agi run plan publish --plan <id> --pr --base <branch> commits the plan on its own branch, pushes it and opens the PR or MR; a failed run can be run again.",
+  "size": "P5",
+  "title": "Publish a plan as a PR with --pr --base and resume after a failure",
+  "touches": "internal/cli/plan.go, internal/cli/planpublish.go, internal/cli/planpublish_test.go, internal/cli/plan_test.go, internal/cli/guidebook_test.go, internal/cli/guide.es-MX.yaml, internal/commands/table.go, internal/planstore/pr.go (new), internal/planstore/pr_test.go (new)",
+  "tracker_id": null
+}

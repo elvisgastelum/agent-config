@@ -1,0 +1,12 @@
+{
+  "created_at": "2027-01-01 22:12:15.736",
+  "done_when": "1) The template has this order, and a test checks it: set the status to written, read everything the report needs from the store, ask for the target, run agi run plan publish --plan <id> --pr --base <branch>, print the report, end with the stop line. Nothing reads the store after publishing. 2) The target is asked on every publish, also for a plan that has a PR. The choices are the current branch, dev or development, and main or master, each only when it is on origin. 3) The report gives the PR or MR URL, the base agi kept when it differs from the answer, and the restore commands agi printed, for the user or a fresh session to run first; the next commands come after them. 4) Solo local tracking and plan-repo plans are not published and not asked about; the report says so in one line. 5) A declined question, or nobody to answer, publishes nothing and the report shows the publish command. 6) On a failure the report repeats the steps agi printed and the session does not try raw git. 7) The read-only sentence and block in internal/items/planning/planning.go name this command as the only exception. 8) The recorded TypeScript goldens (testdata/golden and internal/items/planning/testdata/planning.json) are unchanged: each new difference is listed in testdata/differences/planning.yaml with its reason and decision, and its page in docs/differences is regenerated. The planning files in internal/items/prd/testdata are updated for every runtime. 9) make test passes on Linux and Windows CI.",
+  "epic_id": "PSC-B6XSA",
+  "id": "PSC-04G9B",
+  "kind": "story",
+  "outcome": "A /planning session with shared git or Kaneo tracking publishes its written plan on its own and asks only for the target branch.",
+  "size": "P3",
+  "title": "Planning publishes the written plan before its stop line",
+  "touches": "content/planning/planning.md.tmpl, internal/items/planning/planning.go, internal/items/planning/text_test.go, testdata/differences/planning.yaml, docs/differences/planning.md, internal/items/prd/testdata (claude, codex, opencode, pi)",
+  "tracker_id": null
+}

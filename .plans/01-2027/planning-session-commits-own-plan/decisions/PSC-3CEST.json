@@ -1,0 +1,9 @@
+{
+  "answer": "Remove the local files; the checkout stays on its branch and stays clean. The plan is available again once the PR merges (or from the plan branch)",
+  "created_at": "2027-01-01 21:43:33.995",
+  "decided_by": "user",
+  "id": "PSC-3CEST",
+  "question": "What happens to the plan files in the checkout after publishing?",
+  "topic": "local-copy",
+  "why": "User chose it over an extra local commit"
+}

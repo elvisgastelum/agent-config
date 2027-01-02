@@ -1,0 +1,7 @@
+{
+  "created_at": "2027-01-01 18:48:29.448",
+  "fact": "Plan repo mode already commits by itself and publish refuses those plans; solo and shared plans need a repo commit",
+  "id": "PSC-5XM5N",
+  "source": "docs/plan-repo.md:180",
+  "topic": "modes"
+}

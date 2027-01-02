@@ -1,0 +1,9 @@
+{
+  "answer": "Create a branch that owns the plan and open a PR for it",
+  "created_at": "2027-01-01 21:17:09.012",
+  "decided_by": "user",
+  "id": "PSC-GZZQX",
+  "question": "What happens when planning runs on the default branch?",
+  "topic": "default-branch",
+  "why": "Never push plans straight to main"
+}

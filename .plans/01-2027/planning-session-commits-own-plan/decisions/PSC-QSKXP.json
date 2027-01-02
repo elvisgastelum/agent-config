@@ -1,0 +1,10 @@
+{
+  "answer": "Yes: commit on top of origin/<target>; offer only branches on origin; agi refuses unless status is written and the guard requires the exact PR form with --plan; no Plan: line in the PR body; publish only after written and before the stop line; tests for dirty tree, unpushed commits, push and PR failure, republish, linked worktrees, Windows; plain publish stays denied; update guard doc, plans doc, command table, es-MX guide, planning template and goldens",
+  "created_at": "2027-01-01 22:11:27.259",
+  "decided_by": "user",
+  "id": "PSC-QSKXP",
+  "question": "Apply the smaller review fixes? (restated without the GitLab and Gitea print-steps and tool-check part, which PSC-ZVR0C replaces)",
+  "supersedes": "PSC-XBQ97",
+  "topic": "review-fixes",
+  "why": "Accepted by the user"
+}

@@ -1,0 +1,12 @@
+{
+  "created_at": "2027-01-01 22:11:59.358",
+  "done_when": "1) Find, open and update work through tea api with the login that giteaLoginFor picks, and pass the same contract tests as GitHub: base branch, open, merged and closed state, the commit of a merge, fork PRs ignored, marked body block, repository of origin. 2) A tea login for a host makes host detection choose tea for an unlisted host. 3) A server error that tea reports with exit code 0 is a failure and never counts as an opened PR. 4) Not installed, no login, an ambiguous login and a rejected token return Unavailable; any other failure is a plain error with the reason. 5) Servers under a path such as /gitea work. 6) The tea and Gitea versions that were checked are named in a comment, as in gitea.go today. 7) make test passes on Linux and Windows CI with a fake runner.",
+  "epic_id": "PSC-B6XSA",
+  "id": "PSC-S6X79",
+  "kind": "story",
+  "outcome": "The publish contract of internal/provider works on gitea.com and self-hosted Gitea.",
+  "size": "P3",
+  "title": "Open and update pull requests on Gitea with tea",
+  "touches": "internal/provider/gitea.go, internal/provider/gitea_test.go",
+  "tracker_id": null
+}
