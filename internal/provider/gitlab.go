@@ -141,13 +141,13 @@ func gitlabState(s string) string {
 }
 
 // gitlabUnavailable reports whether glab failed because it has no valid account for the repository's
-// host. glab names `glab auth login` for a remote on a host it does not know and for a login without
-// a token. The others are a rejected token, an expired or revoked login, a GITLAB_HOST that no
+// host. glab names `glab auth login` for a login without a token and, unless a remote looks like an
+// ssh_host, for remotes on hosts it does not know. The others are a rejected token, an expired or revoked login, a GITLAB_HOST that no
 // remote is on, and a project that is private: GitLab answers 404 to everybody who may not see it,
 // and glab asks without an account when it has none.
 func gitlabUnavailable(err error) bool {
 	for _, s := range []string{
-		"`glab auth login", ": 401 ", "invalid_grant",
+		"`glab auth login", "known GitLab host", ": 401 ", "invalid_grant",
 		"correspond to the GITLAB_HOST environment variable", "404 Not Found", "no git remotes found",
 	} {
 		if strings.Contains(err.Error(), s) {
@@ -161,9 +161,18 @@ func gitlabUnavailable(err error) bool {
 // the REST API and an explicit project, not with `glab mr`, which may pick another remote than origin
 // and asks for the target of a fork.
 
-// gitlabHasLogin reports whether glab has a token for host. glab answers for a host that it does not
-// know without a request to it. It also knows gitlab.com before any login, and then has no token.
 func gitlabHasLogin(run RunInput, host string) (bool, error) {
+	has, known, err := gitlabLogin(run, host)
+	if err == nil && !known {
+		return gitlabHasPortLogin(run, host)
+	}
+	return has, err
+}
+
+// gitlabLogin reports whether glab has a token for host itself, and whether it knows the host. glab
+// answers for a host that it does not know without a request to it. It also knows gitlab.com before
+// any login, and then has no token.
+func gitlabLogin(run RunInput, host string) (has, known bool, err error) {
 	out, err := run.NoInput("auth", "status", "--hostname", host, "--output", "json")
 	if err == nil {
 		var status struct {
@@ -173,35 +182,35 @@ func gitlabHasLogin(run RunInput, host string) (bool, error) {
 			} `json:"hosts"`
 		}
 		if err := json.Unmarshal(out, &status); err != nil {
-			return false, fmt.Errorf("parse glab auth status: %w", err)
+			return false, false, fmt.Errorf("parse glab auth status: %w", err)
 		}
 		for _, h := range status.Hosts {
 			if strings.EqualFold(h.Host, host) && h.TokenSource != "none" {
-				return true, nil
+				return true, true, nil
 			}
 		}
-		return false, nil
+		return false, true, nil
 	}
 	switch text := err.Error(); {
 	case errors.Is(err, exec.ErrNotFound):
-		return false, err
+		return false, false, err
 	case strings.Contains(text, "unknown flag"):
-		return false, fmt.Errorf("a newer glab is needed: %w", err)
+		return false, false, fmt.Errorf("a newer glab is needed: %w", err)
 	case strings.Contains(text, "has not been authenticated with glab"),
 		strings.Contains(text, "no GitLab instances have been authenticated"):
-		return gitlabHasPortLogin(run, host)
+		return false, false, nil
 	}
 	// glab fails for a login that does not work, and says why on stderr only without JSON.
 	_, err = run.NoInput("auth", "status", "--hostname", host)
 	switch {
 	case err == nil:
-		return true, nil
+		return true, true, nil
 	case strings.Contains(err.Error(), "No token found"):
-		return false, nil
+		return false, true, nil
 	case strings.Contains(err.Error(), " "+host+": "):
-		return true, nil
+		return true, true, nil
 	}
-	return false, fmt.Errorf("glab auth status: %w", err)
+	return false, false, fmt.Errorf("glab auth status: %w", err)
 }
 
 // gitlabHasPortLogin reports whether glab has a login for a server on another port of host. glab keeps
@@ -301,6 +310,14 @@ func gitlabOn(run RunInput, repo Repo) (gitlabTarget, gitlabProject, error) {
 // lead to another server or another remote, so there only the project at the address of origin is used.
 func gitlabOrigins(run RunInput, repo Repo) (gitlabTarget, error) {
 	if repo.Port == "" {
+		// The login may be only for another port, which does not show the server of this origin. glab
+		// would ask the usual port without an account.
+		switch has, _, err := gitlabLogin(run, repo.Host); {
+		case err != nil:
+			return gitlabTarget{}, err
+		case !has:
+			return gitlabTarget{}, Unavailable{fmt.Errorf("glab has no login for %s without a port", repo.Host)}
+		}
 		g, _, err := gitlabOn(run, repo)
 		return g, err
 	}

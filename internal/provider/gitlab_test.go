@@ -722,6 +722,11 @@ func TestGitLabOrigins(t *testing.T) {
 		{name: "server error", fail: map[string]error{"view": glabSaid(
 			"GET https://gitlab.example.com:8443/api/v4/projects/g%2Fr: 500 {message: 500 boom}")}, want: plainErr},
 		{name: "ssh alias", origin: alias, want: opened, post: byID},
+		{name: "ssh with a login for a port only", origin: "git@gitlab.example.com:g/r.git", login: host + ":8443",
+			view: right, want: unavailableErr},
+		{name: "api_host, remote on an ssh_host", project: right, fail: map[string]error{"view": glabSaid(
+			"ERROR none of the git remotes configured for this repository point to a known GitLab host. Set ssh_host for the host.")},
+			want: opened, post: byID},
 		{name: "login for the alias only", origin: alias, login: "work", fail: map[string]error{"project": glabSaid(
 			`ERROR Get "https://work/api/v4/projects/g%2Fr": dial tcp: lookup work: no such host.`)}, want: unavailableErr},
 	} {
