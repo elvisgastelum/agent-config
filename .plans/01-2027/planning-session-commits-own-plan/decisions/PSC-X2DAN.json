@@ -1,0 +1,9 @@
+{
+  "answer": "Yes: every published plan gets its own plan branch and PR. This replaces pushing onto the session branch and the commit-only cases",
+  "created_at": "2027-01-01 21:22:17.237",
+  "decided_by": "user",
+  "id": "PSC-X2DAN",
+  "question": "Does a feature branch also get a plan PR?",
+  "topic": "plan-pr",
+  "why": "One behavior everywhere"
+}

@@ -1,0 +1,12 @@
+{
+  "created_at": "2027-01-01 22:12:15.737",
+  "done_when": "1) docs/plans.md covers the flags, the forges and how the host is found, the refusals, failures and running it again, republishing, cleanup and restore. 2) docs/planning-guard.md states the one allowed form and that plain publish is denied. 3) The sentence at internal/guide/book/pages/start/changes.md:57 and its es-MX version say that a planning session with shared git or Kaneo tracking also sends its written plan as a PR after asking for the target, and line 59 says that this form does not push the other commits of the branch. 4) The plans card, the plans, team-tracking and planning pages, and the es-MX version of each page, show the exact form and the restore step; the statement that the user commits and pushes .plans without a plan repo (items/planning.md:63) is corrected. 5) The docs of plain publish stay as they are. 6) No page tells the reader to run git add -A for the PR form. 7) make test passes, including the guide, card and command documentation tests.",
+  "epic_id": "PSC-B6XSA",
+  "id": "PSC-3KTK7",
+  "kind": "story",
+  "outcome": "Docs, guide cards and guide pages describe the PR form, its cleanup and the restore, and no text contradicts it.",
+  "size": "P3",
+  "title": "Document publishing a plan as a PR in the docs and the guide, English and es-MX",
+  "touches": "docs/plans.md, docs/planning-guard.md, internal/guide/cards/plans.md, internal/guide/workflows/team-tracking.md, internal/guide/book/pages (concepts/plans.md, start/changes.md, workflows/team-tracking.md, items/planning.md), internal/guide/book/translations/es-MX (concepts/plans.md, start/changes.md, workflows/team-tracking.md, items/planning.md)",
+  "tracker_id": null
+}

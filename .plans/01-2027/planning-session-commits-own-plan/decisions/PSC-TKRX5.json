@@ -1,0 +1,9 @@
+{
+  "answer": "Through agi run plan publish, allowed by the guard; raw git commit stays denied",
+  "created_at": "2027-01-01 18:51:03.763",
+  "decided_by": "user",
+  "id": "PSC-TKRX5",
+  "question": "How is a finished plan committed?",
+  "topic": "method",
+  "why": "Reuses the folder-only commit and secret checks"
+}

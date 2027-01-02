@@ -1,0 +1,7 @@
+{
+  "created_at": "2027-01-01 18:48:29.445",
+  "fact": "plan publish commits only the plan folder and a changed .plans/.gitignore after schema and secret checks, always pushes, and refuses when anything else in the tree is dirty",
+  "id": "PSC-JE6F4",
+  "source": "internal/planstore/publish.go:233",
+  "topic": "publish"
+}

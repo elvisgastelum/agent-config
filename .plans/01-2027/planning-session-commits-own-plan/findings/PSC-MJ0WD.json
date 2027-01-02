@@ -1,0 +1,12 @@
+{
+  "created_at": "2027-01-01 22:14:32.815",
+  "detail": "Cleanup unspecified when a failed publish was finished by hand",
+  "id": "PSC-MJ0WD",
+  "kind": "gap",
+  "lens": "scope",
+  "recommendation": "Clean up once pushed branch and PR are confirmed",
+  "resolution": "PSC-QX6NA criterion 2: running the command again confirms branch and PR, then cleans up",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Files left behind"
+}

@@ -1,0 +1,9 @@
+{
+  "answer": "Do not push them with the plan; make a plan PR to be merged into a branch (target asked next)",
+  "created_at": "2027-01-01 21:17:09.013",
+  "decided_by": "user",
+  "id": "PSC-W81NH",
+  "question": "What happens when the branch has other unpushed commits?",
+  "topic": "old-commits",
+  "why": "Only the plan goes out"
+}

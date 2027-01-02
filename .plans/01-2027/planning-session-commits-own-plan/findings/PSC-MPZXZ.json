@@ -1,0 +1,12 @@
+{
+  "created_at": "2027-01-01 22:01:44.687",
+  "detail": "commit-tree would skip hooks and signing",
+  "id": "PSC-MPZXZ",
+  "kind": "risk",
+  "lens": "risk",
+  "recommendation": "Sign, skip hooks",
+  "resolution": "User chose to run hooks too",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Docs promise both"
+}

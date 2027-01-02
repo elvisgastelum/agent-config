@@ -1,0 +1,7 @@
+{
+  "created_at": "2027-01-01 18:48:29.444",
+  "fact": "agi run plan allows new, import, export, progress; publish is denied because its access is Writes",
+  "id": "PSC-1EEQZ",
+  "source": "internal/hooks/planningguard/agi.go:273",
+  "topic": "guard"
+}
