@@ -1,0 +1,10 @@
+{
+  "answer": "Shared git and Kaneo tracking only; solo local is skipped, plan repo already commits by itself",
+  "created_at": "2027-01-01 22:01:40.417",
+  "decided_by": "user",
+  "id": "PSC-P601P",
+  "question": "Which tracking modes publish?",
+  "supersedes": "PSC-G4M12",
+  "topic": "modes",
+  "why": "Solo plans stay on the machine"
+}

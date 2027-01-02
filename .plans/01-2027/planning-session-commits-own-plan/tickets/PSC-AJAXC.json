@@ -1,0 +1,12 @@
+{
+  "created_at": "2027-01-01 22:11:42.779",
+  "done_when": "1) The contract has three operations next to the PullRequests list: find the newest PR of a head branch (state, URL, base branch and, when merged, the commit that put it on the base branch), open one (head, base, title, body) and update its body. PRs from forks that use the same branch name are ignored. 2) Host detection for publishing, in this order: a kind set for the host in the store settings; github.com is gh, gitlab.com is glab, gitea.com is tea; for any other host the one tool with a login for it; when no tool claims the host, gh is tried as today, so ssh aliases of GitHub keep working. 3) Several tools with a login for the same host, a host set to plain git, a tool that is not installed or not signed in, and a host gh refuses each give an Unavailable error that names the host and the tools tried; nothing is guessed. 4) Tests with a fake runner cover each step of that order, including an unlisted self-hosted GitLab host, an unlisted host no tool knows, and an ssh alias. 5) PullRequests and agi run plan progress keep their current host rule (internal/provider/provider.go:100) and output. 6) The PR is opened in the repository of origin, never in the parent of a fork, with a test. 7) The caller passes title and body as arguments or stdin, never through a shell. Update replaces only the block that agi marked in the body; text outside it and an edited title stay, and a body without the block is left alone. 8) Errors and URLs are made printable and hold no credentials. 9) make test passes on Linux and Windows CI; no test calls a real server.",
+  "epic_id": "PSC-B6XSA",
+  "id": "PSC-AJAXC",
+  "kind": "story",
+  "outcome": "internal/provider can say which tool serves the host of origin, find the pull request of a branch with its base, and open or update one. GitHub works through gh; GitLab and Gitea plug into the same contract.",
+  "size": "P5",
+  "title": "Pick the forge tool of origin, and open or update a pull request on GitHub",
+  "touches": "internal/provider/provider.go, internal/provider/github.go, internal/provider/detect.go (new), internal/provider/provider_test.go, internal/provider/github_test.go",
+  "tracker_id": null
+}

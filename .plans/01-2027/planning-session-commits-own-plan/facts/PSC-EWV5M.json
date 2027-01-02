@@ -1,0 +1,7 @@
+{
+  "created_at": "2027-01-01 18:48:29.446",
+  "fact": "Read-only wording lives in the planning instructions block, planning.md.tmpl (never mentions committing), docs/planning-guard.md and guide team-tracking.md",
+  "id": "PSC-EWV5M",
+  "source": "internal/items/planning/planning.go:29",
+  "topic": "texts"
+}

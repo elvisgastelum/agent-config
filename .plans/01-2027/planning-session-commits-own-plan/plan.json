@@ -1,0 +1,11 @@
+{
+  "created_at": "2027-01-01 18:47:22",
+  "kind": "epic",
+  "outcome": "Once its plan is written, a /planning session publishes that plan folder, and nothing else, as its own branch and pull request into a target the user picks",
+  "prefix": "PSC",
+  "request": "fix: letting a planning session commit its own plan when the plan is already set and interview questions finished",
+  "state": "active",
+  "status": "written",
+  "title": "planning-session-commits-own-plan",
+  "tracker": "store"
+}

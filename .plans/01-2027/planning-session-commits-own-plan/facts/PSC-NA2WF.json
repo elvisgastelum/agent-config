@@ -1,0 +1,7 @@
+{
+  "created_at": "2027-01-01 18:48:29.443",
+  "fact": "Git is read-only in the guard; git.go is shared with the prd and sprint guards",
+  "id": "PSC-NA2WF",
+  "source": "internal/hooks/planningguard/git.go:76",
+  "topic": "guard"
+}

@@ -1,0 +1,9 @@
+{
+  "answer": "Keep the plan commit locally and report the exact commands to finish by hand",
+  "created_at": "2027-01-01 21:22:17.240",
+  "decided_by": "user",
+  "id": "PSC-W8QK7",
+  "question": "What if push or PR fails?",
+  "topic": "failures",
+  "why": "Nothing is lost"
+}

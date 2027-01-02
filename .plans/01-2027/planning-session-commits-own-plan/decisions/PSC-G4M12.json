@@ -1,0 +1,9 @@
+{
+  "answer": "All but plan repo (shared git, Kaneo and solo local); plan repo already commits by itself",
+  "created_at": "2027-01-01 21:17:09.015",
+  "decided_by": "user",
+  "id": "PSC-G4M12",
+  "question": "Which tracking modes publish automatically?",
+  "topic": "modes",
+  "why": "User choice"
+}

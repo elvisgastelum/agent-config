@@ -1,0 +1,10 @@
+{
+  "answer": "GitHub, GitLab and Gitea: agi creates and updates the PR or MR on all three and reads its state there. No print-the-steps fallback for these; cleanup happens after push and PR or MR succeed everywhere. A missing or signed-out tool or an unknown host is a failure: keep the commit and print the commands",
+  "created_at": "2027-01-01 22:09:14.585",
+  "decided_by": "user",
+  "id": "PSC-ZVR0C",
+  "question": "Which forges does agi open the PR or MR on?",
+  "supersedes": "PSC-FHN6H",
+  "topic": "forges",
+  "why": "User asked for MR and PR support on those services"
+}

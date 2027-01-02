@@ -1,0 +1,9 @@
+{
+  "answer": "agi run plan publish --plan <id> --pr --base <branch>",
+  "created_at": "2027-01-01 22:04:15.746",
+  "decided_by": "recommendation",
+  "id": "PSC-CJ0VV",
+  "question": "What names the PR form?",
+  "topic": "flag",
+  "why": "Reads like the gh flags"
+}

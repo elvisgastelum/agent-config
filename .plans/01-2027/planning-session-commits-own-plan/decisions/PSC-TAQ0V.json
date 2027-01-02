@@ -1,0 +1,9 @@
+{
+  "answer": "agi does it all in one publish command using gh; the guard allows only that command",
+  "created_at": "2027-01-01 21:22:17.239",
+  "decided_by": "user",
+  "id": "PSC-TAQ0V",
+  "question": "Who creates the branch and PR?",
+  "topic": "who-opens",
+  "why": "Keeps the guard narrow"
+}

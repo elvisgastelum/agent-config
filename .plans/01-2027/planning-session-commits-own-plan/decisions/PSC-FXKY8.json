@@ -1,0 +1,10 @@
+{
+  "answer": "Removed only after push and PR or MR succeed; untracked files only, tracked ones go back to HEAD; plan.sqlite, .gitignore and settings stay. The report gives the plain git command that restores the plan from the plan branch, to run before /continue, /brief or a republish, and to delete again before pulling the merge",
+  "created_at": "2027-01-01 22:11:27.258",
+  "decided_by": "user",
+  "id": "PSC-FXKY8",
+  "question": "What happens to the plan files after publishing? (restated: PSC-ZVR0C on forges superseded this by its id, not its content)",
+  "supersedes": "PSC-FHN6H",
+  "topic": "local-copy",
+  "why": "User chose remove with restore"
+}

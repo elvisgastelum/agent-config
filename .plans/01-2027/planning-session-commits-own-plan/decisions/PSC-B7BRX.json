@@ -1,0 +1,9 @@
+{
+  "answer": "Commit and push",
+  "created_at": "2027-01-01 18:51:03.764",
+  "decided_by": "user",
+  "id": "PSC-B7BRX",
+  "question": "Commit only or also push?",
+  "topic": "push",
+  "why": "Teammates see the plan at once"
+}
