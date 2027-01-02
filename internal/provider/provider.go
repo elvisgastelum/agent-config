@@ -26,8 +26,8 @@ const (
 )
 
 // PR is a pull request, or a merge request, as its server reports it. The text in it was written by
-// other people. PullRequests makes Title, URL and Author safe to print; HeadRefName and Body are as
-// the server sent them.
+// other people. PullRequests and Forge make Title, URL and Author safe to print; HeadRefName,
+// BaseRefName and Body are as the server sent them.
 type PR struct {
 	Number      int
 	Title       string
@@ -37,6 +37,8 @@ type PR struct {
 	Body        string
 	Author      string // the author's login
 	IsDraft     bool
+	BaseRefName string // the target branch; only set by Forge
+	MergeCommit string // the commit that put a merged PR on its base branch; only set by Forge
 }
 
 // Repo is the repository a Tool reads. Host and Path come from the origin remote by
@@ -57,10 +59,44 @@ type Tool struct {
 	// when the user is not signed in or the tool does not know the host; a program that is not
 	// installed is handled by the caller.
 	PullRequests func(ctx context.Context, run Run, repo Repo) ([]PR, error)
+	Publisher    *Publisher // nil: this agi cannot open pull requests with the tool
 }
 
 // Run starts a Tool's program with args and returns its stdout.
 type Run func(args ...string) ([]byte, error)
+
+// RunInput starts a Tool's program with args and stdin and returns its stdout.
+type RunInput func(stdin string, args ...string) ([]byte, error)
+
+// NoInput starts the program without input. As a method value it is a Run.
+func (r RunInput) NoInput(args ...string) ([]byte, error) { return r("", args...) }
+
+// NewPR is a pull request to open.
+type NewPR struct {
+	Head  string // the source branch
+	Base  string // the target branch
+	Title string
+	Body  string
+}
+
+// Publisher is how a Tool opens and updates pull requests; Connect picks it and Forge calls it.
+//
+// Text of the user goes to the program through stdin or arguments, never through a shell. What the
+// program prints is untrusted. Return the error of run in an Unavailable when the user is not signed
+// in, the tool does not know the host or the account cannot see the repository. The context is bound
+// to run, so no function takes one.
+type Publisher struct {
+	// HasLogin reports whether the user has an account for exactly this host, also when its token
+	// was rejected. It never sends a token to a host that the tool has no login for.
+	HasLogin func(run RunInput, host string) (bool, error)
+	// Find returns the newest pull request whose head branch is head in the repository itself, or
+	// nil when there is none. Pull requests from forks are ignored.
+	Find func(run RunInput, repo Repo, head string) (*PR, error)
+	// Open opens a pull request in repo itself, never in the repository it is a fork of.
+	Open func(run RunInput, repo Repo, pr NewPR) (PR, error)
+	// SetBody replaces the body of a pull request and nothing else.
+	SetBody func(run RunInput, repo Repo, number int, body string) error
+}
 
 // Unavailable means that a tool cannot be used for this repository until the user sets it up. Any
 // other error of a Tool is a failed read, which does not fall back to plain git. The user sees Err,
@@ -92,11 +128,11 @@ func PullRequests(ctx context.Context, r Runner, dir string, hosts map[string]pl
 	if r == nil {
 		r = ExecRunner{}
 	}
-	out, err := r.Run(ctx, dir, "git", "remote", "get-url", "origin")
+	remote, err := originURL(ctx, r, dir)
 	if err != nil {
-		return nil, "", fmt.Errorf("git remote get-url: %w", err)
+		return nil, "", err
 	}
-	repo := parseRepo(strings.TrimSpace(string(out)))
+	repo := parseRepo(remote)
 	kind, listed := hosts[repo.Host]
 	if !listed {
 		kind = planrepo.ProviderGitHub
@@ -126,9 +162,23 @@ func PullRequests(ctx context.Context, r Runner, dir string, hosts map[string]pl
 		return nil, "", err
 	}
 	for i := range prs {
-		prs[i].Title, prs[i].URL, prs[i].Author = printable(prs[i].Title), printable(prs[i].URL), printable(prs[i].Author)
+		printablePR(&prs[i])
 	}
 	return prs, "", nil
+}
+
+// originURL is the URL of the origin remote of the repo in dir. It may hold credentials.
+func originURL(ctx context.Context, r Runner, dir string) (string, error) {
+	out, err := r.Run(ctx, dir, "git", "remote", "get-url", "origin")
+	if err != nil {
+		return "", fmt.Errorf("git remote get-url: %w", err)
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// printablePR makes the text of pr that is shown safe to print.
+func printablePR(pr *PR) {
+	pr.Title, pr.URL, pr.Author = printable(pr.Title), printable(pr.URL), printable(pr.Author)
 }
 
 // parseRepo is the Repo of a remote URL, empty when the URL has no key or an unusual host or path.

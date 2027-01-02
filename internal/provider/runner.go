@@ -21,6 +21,13 @@ type Runner interface {
 	Run(ctx context.Context, dir, name string, args ...string) ([]byte, error)
 }
 
+// InputRunner is a Runner that can also give a program text on its stdin, where the text of the user
+// goes: it has no length limit there and cannot pass for an option.
+type InputRunner interface {
+	Runner
+	RunInput(ctx context.Context, dir, stdin, name string, args ...string) ([]byte, error)
+}
+
 // ExecRunner is the Runner that starts real processes.
 type ExecRunner struct {
 	Warned func(text string) // gets the stderr of a program that succeeded, on one line; nil for nobody
@@ -30,6 +37,11 @@ type ExecRunner struct {
 // environment cannot redirect git, messages are in English, and nothing prompts. The stderr in an
 // error is one line that is safe to print and has no credentials of a remote URL.
 func (r ExecRunner) Run(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
+	return r.RunInput(ctx, dir, "", name, args...)
+}
+
+// RunInput is Run with stdin as the input of the program. An empty stdin gives it none.
+func (r ExecRunner) RunInput(ctx context.Context, dir, stdin, name string, args ...string) ([]byte, error) {
 	folder, err := gitsafe.Folder(dir)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
@@ -56,6 +68,9 @@ func (r ExecRunner) Run(ctx context.Context, dir, name string, args ...string) (
 		}
 	}
 	cmd.Env = env
+	if stdin != "" {
+		cmd.Stdin = strings.NewReader(stdin)
+	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
@@ -79,14 +94,19 @@ var (
 
 // message is what a program printed, for an error: without credentials, on one line and not long.
 func message(s string) string {
-	s = urlUserinfo.ReplaceAllString(s, "://")
-	s = urlQuery.ReplaceAllString(s, "$1")
-	s = scpUserinfo.ReplaceAllString(s, "")
-	s = printable(strings.Join(strings.Fields(s), " "))
+	s = oneLine(s)
 	if r := []rune(s); len(r) > maxStderr {
 		s = string(r[:maxStderr]) + "..."
 	}
 	return s
+}
+
+// oneLine is s without credentials and on one printable line.
+func oneLine(s string) string {
+	s = urlUserinfo.ReplaceAllString(s, "://")
+	s = urlQuery.ReplaceAllString(s, "$1")
+	s = scpUserinfo.ReplaceAllString(s, "")
+	return printable(strings.Join(strings.Fields(s), " "))
 }
 
 // printable is s without the characters that do not print, such as line breaks, terminal escapes and
