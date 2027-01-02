@@ -495,7 +495,7 @@ func TestCIWorkflowBrowserTests(t *testing.T) {
 	if got := asMap(t, step["env"], "Browser tests env")["AGI_TEST_CHROME"]; got != "${{ runner.temp }}/chrome-linux64/chrome" {
 		t.Errorf("Browser tests must set AGI_TEST_CHROME to the pinned Chrome, got %v", got)
 	}
-	runsExactly(t, step, "go test -count=1 ./internal/guide/browsertest")
+	runsExactly(t, step, "go test -count=1 -timeout 20m ./internal/guide/browsertest")
 	alwaysRuns(t, step)
 	for _, s := range []map[string]any{steps[chrome], step} {
 		if _, ok := s["continue-on-error"]; ok {

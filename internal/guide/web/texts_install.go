@@ -37,10 +37,10 @@ func (t installTexts) Ways() []installWay {
 var installTextsOf = map[book.Lang]installTexts{
 	book.English: {
 		Title:  "Install agi",
-		Labels: [4]string{"macOS/Linux", "Windows", "Homebrew", "Scoop"},
+		Labels: [4]string{"macOS/Linux", "Windows (PowerShell)", "Homebrew", "Scoop"},
 	},
 	book.Spanish: {
 		Title:  "Instala agi",
-		Labels: [4]string{"macOS/Linux", "Windows", "Homebrew", "Scoop"},
+		Labels: [4]string{"macOS/Linux", "Windows (PowerShell)", "Homebrew", "Scoop"},
 	},
 }

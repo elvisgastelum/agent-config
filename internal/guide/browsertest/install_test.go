@@ -18,7 +18,7 @@ const (
 	installParts = `.install-way h3, .install-way pre`
 )
 
-var installLabels = []string{"macOS/Linux", "Windows", "Homebrew", "Scoop"}
+var installLabels = []string{"macOS/Linux", "Windows (PowerShell)", "Homebrew", "Scoop"}
 
 // tabSelected checks that only tab n is selected and in the Tab order, and that only its panel is visible.
 func tabSelected(p *page, n int) {

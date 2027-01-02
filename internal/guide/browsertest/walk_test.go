@@ -142,11 +142,10 @@ func TestWalkPrint(t *testing.T) {
 	})
 }
 
-// In Spanish, because the tests of each effect with reduced motion are in English.
 func TestWalkReducedMotion(t *testing.T) {
-	var views []view
-	for _, width := range []int64{narrow, wide} {
-		views = append(views, view{Lang: book.Spanish, Width: width, ReducedMotion: true})
+	views := walkViews(narrow, wide)
+	for i := range views {
+		views[i].ReducedMotion = true
 	}
 	eachPage(t, views, func(t *testing.T, path string, v view) {
 		p := open(t, path, v)
