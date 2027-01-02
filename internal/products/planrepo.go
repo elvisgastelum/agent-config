@@ -46,6 +46,15 @@ func ValidateHost(v string) error {
 	return nil
 }
 
+// ValidateHostKind checks the kind of git server named for a host.
+func ValidateHostKind(v string) error {
+	switch v {
+	case "github", "gitlab", "gitea", "git":
+		return nil
+	}
+	return fmt.Errorf("unknown provider %q (want github, gitlab, gitea or git)", v)
+}
+
 // ValidatePlanRemote checks the remote URL of a plan repo: an https or ssh form that RemoteKey
 // accepts, with a plain host and user and without credentials. The error never repeats the value,
 // which may hold a token.
