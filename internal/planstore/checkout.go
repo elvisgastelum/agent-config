@@ -479,8 +479,9 @@ func checkResult(ctx context.Context, id, rel string, entries []treeEntry, blobs
 }
 
 // comparePlanBranch compares the plan branch at old with a new commit of tree on base. same: old
-// already holds the same plan, and its own commits change nothing but plan files. forward: base
-// holds old, so a commit on base drops nothing of it. withIgnore compares .plans/.gitignore too.
+// already holds the same plan in one commit of its own, which changes nothing but plan files. More
+// commits are never the same: a secret or another file could be in one and gone in the next, and
+// still be pushed. forward: base holds old, so a commit on base drops nothing of it. withIgnore compares .plans/.gitignore too.
 func comparePlanBranch(git gitFunc, old, base, tree, rel string, withIgnore bool) (same, forward bool, err error) {
 	start, err := mergeBase(git, old, base)
 	if err != nil {
@@ -490,6 +491,13 @@ func comparePlanBranch(git gitFunc, old, base, tree, rel string, withIgnore bool
 		return false, true, nil
 	}
 	if start == "" {
+		return false, false, nil
+	}
+	parents, err := git(nil, nil, "rev-list", "--parents", "-n", "1", old)
+	if err != nil {
+		return false, false, err
+	}
+	if ids := strings.Fields(string(parents)); len(ids) != 2 || ids[1] != start {
 		return false, false, nil
 	}
 	diff := func(a, b string, paths ...string) ([]string, error) {
