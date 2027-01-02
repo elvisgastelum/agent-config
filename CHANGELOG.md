@@ -4,6 +4,20 @@ Notable changes to the Go `agi` CLI; this file records milestones. The GitHub
 release notes for a tag are that tag's section below, passed to GoReleaser by
 the release workflow.
 
+## v0.41.0
+
+agi now makes your short name from a full git `user.name`, so a plan repo no longer asks you to set one.
+
+### Your name in a plan repo
+
+- A full name is converted to a handle: `Ana M. López` is recorded as `ana-m-lopez`. A name that already is a handle stays as it is. A full name in `git config agi.actor` is converted the same way.
+- The `AUTHOR MISMATCH` check accepts the converted form of a commit author's name.
+- An email address is still never recorded, and a name with letters that are not Latin still needs `git config --global agi.actor <handle>`.
+
+### After the update
+
+There is nothing to do. Have your whole team update: agi v0.40.0 and older shows `AUTHOR MISMATCH` beside records of people whose names have accents or apostrophes.
+
 ## v0.40.0
 
 This release redesigns the guide for people, on the website and in `agi guide --serve`, in English and Spanish. Nothing else in `agi` changes, and there is nothing to do after the update.
