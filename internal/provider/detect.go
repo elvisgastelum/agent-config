@@ -103,6 +103,7 @@ func connect(ctx context.Context, r InputRunner, dir string, hosts map[string]pl
 	if repo.Host == "" {
 		return nil, unavailable("origin is not the URL of a server")
 	}
+	written := repo.Host                // the host in the URL of origin, which may be an ssh alias
 	host, where := repo.Host, repo.Host // where is host for messages
 	known := logins{
 		run:     func(name string) RunInput { return bind(ctx, r, dir, name) },
@@ -171,11 +172,15 @@ func connect(ctx context.Context, r InputRunner, dir string, hosts map[string]pl
 	}
 	answer := known.ask(t, host)
 	if answer.err == nil && !answer.missing && !answer.has {
-		// The kind was set for the alias itself, or GitHub is only tried.
-		if real := realHost(); real != "" && real != host {
-			where = fmt.Sprintf("%s (ssh alias of %s)", host, real)
-			if answer = known.ask(t, real); answer.has {
-				repo.Host = real
+		// The kind may come from the alias and the login from its real host, or the other way round.
+		if real := realHost(); real != "" && real != written {
+			where = fmt.Sprintf("%s (ssh alias of %s)", written, real)
+			other := real
+			if host == real {
+				other = written
+			}
+			if answer = known.ask(t, other); answer.has {
+				repo.Host = other
 			}
 		}
 	}
@@ -230,9 +235,12 @@ func sshHostname(ctx context.Context, r Runner, dir, alias string) string {
 		if products.ValidateHost(host) != nil {
 			return ""
 		}
-		// GitHub's ssh over port 443.
-		if host == "ssh.github.com" {
+		// The names for ssh over port 443.
+		switch host {
+		case "ssh.github.com":
 			return "github.com"
+		case "altssh.gitlab.com":
+			return "gitlab.com"
 		}
 		return host
 	}
