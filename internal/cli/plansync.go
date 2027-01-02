@@ -120,16 +120,7 @@ func projectOf(cmd *cobra.Command) string {
 // run runs one half of the sync and prints what the user should know, each message once. It fails only when
 // the person stops agi: git runs without the terminal, so an interrupt, or a closed window, reaches agi alone.
 func (p *planSync) run(half func(context.Context) error) error {
-	var stops []os.Signal
-	for _, sig := range []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP} {
-		if !signal.Ignored(sig) { // as under nohup
-			stops = append(stops, sig)
-		}
-	}
-	ctx, stop := context.WithCancel(context.Background())
-	if len(stops) > 0 { // without any, NotifyContext would take all signals
-		ctx, stop = signal.NotifyContext(ctx, stops...)
-	}
+	ctx, stop := untilStopped(context.Background())
 	defer stop()
 	err := half(ctx)
 	if ctx.Err() != nil {
@@ -144,6 +135,20 @@ func (p *planSync) run(half func(context.Context) error) error {
 		p.warn(err.Error())
 	}
 	return nil
+}
+
+// untilStopped returns a context that ends with parent or when the person stops agi.
+func untilStopped(parent context.Context) (context.Context, context.CancelFunc) {
+	var stops []os.Signal
+	for _, sig := range []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP} {
+		if !signal.Ignored(sig) { // as under nohup
+			stops = append(stops, sig)
+		}
+	}
+	if len(stops) == 0 { // NotifyContext would take all signals
+		return context.WithCancel(parent)
+	}
+	return signal.NotifyContext(parent, stops...)
 }
 
 func (p *planSync) warn(text string) {

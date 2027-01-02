@@ -131,7 +131,7 @@ func All() []Command {
 				{Name: "progress", Summary: "show the status and owner of each ticket of a plan", When: "before you take a ticket, or to report on a plan",
 					Access: Reads, ReadFlags: []string{"plan", "project"}, InRepo: true},
 				// It commits and pushes.
-				{Name: "publish", Summary: "check a JSON plan, then commit and push only its directory", When: "to share a plan of .plans with the team",
+				{Name: "publish", Summary: "check a JSON plan, then commit and push only its directory", When: "to share a .plans plan with the team (--pr: a PR)",
 					Access: Writes, InRepo: true},
 				// These three belong to the team tracking: they commit and push in the clone of the plan
 				// repo, or write the settings of the code repo.

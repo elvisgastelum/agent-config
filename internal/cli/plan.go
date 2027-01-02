@@ -35,10 +35,10 @@ func init() {
 			{form: "plan progress [--plan <name>]", text: "show each ticket's status and owner, read once from Kaneo,\n" +
 				"origin's branches and PRs, or the plan alone, as the plan\n" +
 				"tracks (--project <dir>; display only, never writes the plan)"},
-			{form: "plan publish [--plan <name>] [--to upstream|origin]", text: "check a JSON plan (schema, foreign keys, no secrets, clean\n" +
-				"tree outside it), commit and push only its directory, to\n" +
-				"origin if the branch has no upstream; asks (or takes --to)\n" +
-				"if the upstream is elsewhere (--project <dir>; git works too)"},
+			{form: "plan publish [--plan <name>] [--to upstream|origin | --pr --base <branch>]", text: "check a JSON plan, commit and push only\n" +
+				"its directory; asks (or takes --to) if the upstream is not\n" +
+				"origin; --pr: on its own branch, with a pull or merge\n" +
+				"request into <branch> (--project <dir>)"},
 			{form: "plan compact [--plan <name>] [--dry-run]", text: "fold a plan repo plan's pushed events into a snapshot and\n" +
 				"delete files of events folded over eventRetentionDays ago;\n" +
 				"it reads the same (--project <dir>; --dry-run changes nothing)"},
