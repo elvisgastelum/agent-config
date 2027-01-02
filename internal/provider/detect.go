@@ -203,6 +203,7 @@ func connect(ctx context.Context, r InputRunner, dir string, hosts map[string]pl
 		}
 		return nil, unavailable("no login for %s (tried %s); sign in with `%s`%s", where, tried, t.SignIn, hint)
 	}
+	repo.Port = webPort(remote)
 	return &Forge{Kind: kind, Tool: t.Name, Repo: repo, runner: r, dir: dir, tool: t}, nil
 }
 
