@@ -7,7 +7,6 @@ Go rewrite of agent-config (`agi`) with strict parity to the TypeScript 0.26.x C
 - The TypeScript CLI is the reference for every port; goldens recorded from it are the parity test.
 - Every ticket branch is `<ID>/<short-kebab-description>` from `origin/main`, merged by PR into `main`: `IPT-<n>/...` for a story of the epic IPT-1, `RIG-<n>/...` for any other ticket.
 - Two exceptions in the epic IPT-1: the part 2 stories IPT-11 to IPT-19 branch from the merge branch `IPT-10/merge-gueyp` and merge into it, and the gueyp build story IPT-30 branches from `origin/gueyp` and merges into `gueyp`. Neither `gueyp` nor the merge branch is ever deleted by an agent.
-- An exception for the guide website redesign plan `.plans/12-2026/docs-homepage-redesign`: its tickets live only there and have no RIG, IPT or other Kaneo ID. A ticket branch is `<plan ticket id>/<short-description>`, starts from `origin/integration/docs-homepage-redesign` and merges into it by PR. Its PRs, and the final PR from the integration branch to `main`, have no Kaneo line and no Kaneo comment. An agent never deletes the integration branch. This exception overrides the Kaneo work tracking rules below.
 - Commits are one title line with no body or trailers.
 
 <!-- BEGIN agent-config:kaneo: managed by agent-config, edits inside this block are overwritten -->

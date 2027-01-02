@@ -10,6 +10,8 @@ import (
 var (
 	svgText = regexp.MustCompile(`<text[^>]*>([^<]*)</text>`)
 	svgRef  = regexp.MustCompile(`url\(#([^)]*)\)|\shref="#([^"]*)"`)
+	svgX    = regexp.MustCompile(`<use class="hero-art-ticket"[^>]* x="([^"]*)"`)
+	svgLine = regexp.MustCompile(`<path class="hero-art-line" d="([^"]*)"`)
 )
 
 func TestHeroArt(t *testing.T) {
@@ -39,6 +41,30 @@ func TestHeroArt(t *testing.T) {
 			if n := strings.Count(svg, part); n != want {
 				t.Errorf("%s: %d of %s, want %d", name, n, part, want)
 			}
+		}
+		// The tickets stand in two columns: three of wave 1 and two of wave 2.
+		columns := map[string]int{}
+		for _, m := range svgX.FindAllStringSubmatch(svg, -1) {
+			columns[m[1]]++
+		}
+		if columns["24"] != 3 || columns["188"] != 2 || len(columns) != 2 {
+			t.Errorf("%s: the tickets stand at %v, want three at x=\"24\" and two at x=\"188\"", name, columns)
+		}
+		// Each line is a curve, and the lines share one gradient.
+		for _, m := range svgLine.FindAllStringSubmatch(svg, -1) {
+			if !strings.Contains(m[1], "C") {
+				t.Errorf("%s: the line %q is no curve", name, m[1])
+			}
+		}
+		if !strings.Contains(svg, `<g class="hero-art-lines" fill="none" stroke="url(#_hero-line)"`) {
+			t.Errorf("%s: the lines do not stroke with url(#_hero-line)", name)
+		}
+		// The glow fills with a radial gradient.
+		if !strings.Contains(svg, `<rect class="hero-art-glow"`) || !strings.Contains(svg, `fill="url(#_hero-glow)"`) {
+			t.Errorf("%s: the glow does not fill with url(#_hero-glow)", name)
+		}
+		if !strings.Contains(svg, `<radialGradient id="_hero-glow"`) {
+			t.Errorf("%s: url(#_hero-glow) is no radialGradient", name)
 		}
 		refs := svgRef.FindAllStringSubmatch(svg, -1)
 		if len(refs) == 0 {

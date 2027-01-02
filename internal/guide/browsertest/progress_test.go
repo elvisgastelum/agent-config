@@ -222,6 +222,22 @@ func TestProgressAbsent(t *testing.T) {
 	}
 }
 
+// Only the bar and the list follow the scroll: the scrolled page has none of the other effects.
+func TestProgressOnly(t *testing.T) {
+	for _, width := range []int64{narrow, wide} {
+		t.Run(fmt.Sprintf("%d", width), func(t *testing.T) {
+			p := open(t, "start/why.html", view{Width: width})
+			scrollToY(p, mostScroll+" / 2")
+			frames(p)
+			check(p, "not the bar of the home page", `document.querySelector('#_scrolled') === null`)
+			check(p, "no reveal", `document.querySelector('.reveal') === null`)
+			check(p, "no pinned section", `document.querySelector('.pinned') === null`)
+			check(p, "no layer of depth", `document.querySelector('[data-depth]') === null`)
+			check(p, "no transform in main", `[...document.querySelectorAll('main *')].every(e => getComputedStyle(e).transform === 'none')`)
+		})
+	}
+}
+
 // A list that scrolls by itself shows its current link.
 func TestProgressColumn(t *testing.T) {
 	p := open(t, "start/why.html", view{})

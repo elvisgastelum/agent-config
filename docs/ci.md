@@ -9,10 +9,8 @@ dispatched workflows may use them.
 ## What runs
 
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every pull
-request, every push to `main`, `next`, `gueyp` or
-`integration/docs-homepage-redesign` (temporary, for the guide website redesign
-plan; removed when it merges into `main`), and by hand (`gh workflow run ci.yml
---ref <branch>`). Pull requests and pushes run only the job `test`, the
+request, every push to `main`, `next` or `gueyp`, and by hand (`gh workflow run
+ci.yml --ref <branch>`). Pull requests and pushes run only the job `test`, the
 merge gate (RIG-160); nothing is a required check. Job `test`:
 
 - `go vet ./...` and `go test ./...`, the merge gate (what `make test` runs).
