@@ -27,6 +27,8 @@ The personal file lives in the main checkout, so every linked worktree of the re
   `.plans/settings.json` only. See [Minimum agi version](#minimum-agi-version).
 - `planRepo.remote` and `planRepo.product`: the team's plan repo and this repository's product in
   it, in the committed `.plans/settings.json` only. See [Plan repo](#plan-repo).
+- `hosts`: the kind of git server behind a host, in the committed `.plans/settings.json` only. See
+  [Git server of a host](#git-server-of-a-host).
 
 Example repo file:
 
@@ -85,7 +87,7 @@ that directory, or the current directory when none is given. It has two sections
 
 Each section lists `inherit` and the four modes of the Global tab. Enter on a row saves it to that section's file
 and changes only `tracking`. `inherit` clears `tracking`, so the layer below decides: Team inherits
-the global setting and Personal inherits the Team setting. Kaneo fields, a `minAgiVersion` and a `planRepo` already in the file are kept.
+the global setting and Personal inherits the Team setting. Kaneo fields, a `minAgiVersion`, a `planRepo` and `hosts` already in the file are kept.
 
 - When the Track progress item is installed for this repository, saving the Team section also updates its files.
 - Saving `plan-repo` in a repository without a [plan repo](plan-repo.md) offers to create one or to connect to the one of your team. The command runs in your terminal, where it [asks you to confirm the remote](plan-repo-reference.md#confirming-a-remote). The commands come with an item, so without one a page says to install Track progress first. You can also do it later: the mode is saved already, and plans stay in `.plans` until then.
@@ -187,6 +189,27 @@ unknown field in `config.json`.
 `agi run plan` and `agi run query` then use agi's clone of the plan repo, and stop when this machine
 has none; see [How agi finds the plans](plan-repo-reference.md#how-agi-finds-the-plans). Binaries released before this key, up to v0.36.0, fail with
 `planRepo: unknown field`, so update every machine before you commit it.
+
+## Git server of a host
+
+A code repository can say which kind of git server is behind a host:
+
+```json
+{
+  "hosts": { "git.example.com": "gitlab" }
+}
+```
+
+The value is `github`, `gitlab`, `gitea` or `git`. Write the host in lower case and without a port.
+Only the committed `.plans/settings.json` may set it: it is an error in `.plans/settings.local.json`
+and an unknown field in `config.json`.
+
+`agi` uses it to pick the tool that opens the pull request of a plan: `gh`, `glab` or `tea`. With
+`git` it opens none. You need it when several of these tools have a login for one host. It does not
+change `agi run plan progress`, which reads the `hosts` of the plan repo.
+
+Binaries released before this key, up to v0.40.0, fail with `hosts: unknown field`, so update every
+machine before you commit it.
 
 ## Validation
 

@@ -370,6 +370,15 @@ func TestParsePlanSettings(t *testing.T) {
 		{"plan repo file remote", `{"planRepo":{"remote":"file:///srv/plans","product":"yoomi"}}`, PlanSettings{}, "planRepo.remote: is not a git remote URL"},
 		{"plan repo credentials", `{"planRepo":{"remote":"https://s3cret@github.com/team/plans","product":"yoomi"}}`, PlanSettings{}, "planRepo.remote: must not carry credentials"},
 		{"plan repo product", `{"planRepo":{"remote":"git@github.com:team/plans.git","product":"../x"}}`, PlanSettings{}, `planRepo.product: "../x" is not a valid product id`},
+		{"hosts", `{"hosts":{"gh.example.com":"github","gl.example.com":"gitlab","gt.example.com":"gitea","10.0.0.1":"git"}}`,
+			PlanSettings{Hosts: map[string]string{"gh.example.com": "github", "gl.example.com": "gitlab", "gt.example.com": "gitea", "10.0.0.1": "git"}}, ""},
+		{"empty hosts", `{"hosts":{}}`, PlanSettings{Hosts: map[string]string{}}, ""},
+		{"hosts of the wrong type", `{"hosts":"gitlab"}`, PlanSettings{}, "hosts: must be an object"},
+		{"host in upper case", `{"hosts":{"Git.example.com":"gitlab"}}`, PlanSettings{}, `hosts: "Git.example.com" is not a host name`},
+		{"host with a port", `{"hosts":{"git.example.com:22":"gitlab"}}`, PlanSettings{}, `hosts: "git.example.com:22" is not a host name`},
+		{"host kind of the wrong type", `{"hosts":{"git.example.com":1}}`, PlanSettings{}, "hosts.git.example.com: must be a string"},
+		{"unknown host kind", `{"hosts":{"git.example.com":"svn"}}`, PlanSettings{}, `hosts.git.example.com: unknown provider "svn" (want github, gitlab, gitea or git)`},
+		{"host named token", `{"hosts":{"token.example.com":"gitea"}}`, PlanSettings{Hosts: map[string]string{"token.example.com": "gitea"}}, ""},
 		{"null", `null`, PlanSettings{}, "must be a JSON object"},
 		{"invalid json", `{`, PlanSettings{}, "invalid JSON: "},
 	}
@@ -377,7 +386,7 @@ func TestParsePlanSettings(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := ParsePlanSettings([]byte(tc.in))
 			if tc.errHas == "" {
-				if err != nil || got != tc.want {
+				if err != nil || !reflect.DeepEqual(got, tc.want) {
 					t.Fatalf("got %+v, %v; want %+v", got, err, tc.want)
 				}
 				return
@@ -432,6 +441,26 @@ func TestGlobalPlanRepoIsUnknownAndKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	if saved, _ := os.ReadFile(path); !strings.Contains(string(saved), `"product": "yoomi"`) {
+		t.Errorf("saved:\n%s", saved)
+	}
+}
+
+func TestGlobalHostsIsUnknownAndKept(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"plans":{"hosts":{"git.example.com":"gitlab"}}}`), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PlansErr == nil || cfg.PlansErr.Error() != "plans.hosts: unknown field" || !cfg.Plans.IsZero() {
+		t.Fatalf("PlansErr = %v, Plans = %+v", cfg.PlansErr, cfg.Plans)
+	}
+	if err := Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if saved, _ := os.ReadFile(path); !strings.Contains(string(saved), `"git.example.com": "gitlab"`) {
 		t.Errorf("saved:\n%s", saved)
 	}
 }

@@ -93,6 +93,13 @@ func TestMarshal(t *testing.T) {
 			"{\n  \"tracking\": \"git\",\n  \"planRepo\": {\n    \"remote\": \"git@github.com:team/plans.git\",\n    \"product\": \"yoomi\"\n  }\n}\n",
 		},
 		{
+			"hosts come last, sorted",
+			config.PlanSettings{Tracking: "git", PlanRepoRemote: "git@github.com:team/plans.git", PlanRepoProduct: "yoomi",
+				Hosts: map[string]string{"z.example.com": "gitea", "a.example.com": "gitlab"}},
+			"{\n  \"tracking\": \"git\",\n  \"planRepo\": {\n    \"remote\": \"git@github.com:team/plans.git\",\n    \"product\": \"yoomi\"\n  },\n" +
+				"  \"hosts\": {\n    \"a.example.com\": \"gitlab\",\n    \"z.example.com\": \"gitea\"\n  }\n}\n",
+		},
+		{
 			"url is not html-escaped",
 			config.PlanSettings{KaneoURL: "https://k.example/?a=1&b=2"},
 			"{\n  \"kaneo\": {\n    \"url\": \"https://k.example/?a=1&b=2\"\n  }\n}\n",

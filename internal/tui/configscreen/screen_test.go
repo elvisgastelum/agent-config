@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -165,7 +166,7 @@ func TestKaneoFieldsKept(t *testing.T) {
 			if after.Plans.Tracking != "local" && after.Plans.Tracking != "" {
 				t.Errorf("tracking = %q, want local or empty", after.Plans.Tracking)
 			}
-			if after.Plans != want.Plans {
+			if !reflect.DeepEqual(after.Plans, want.Plans) {
 				t.Errorf("plans = %+v, want the Kaneo fields of %+v", after.Plans, before.Plans)
 			}
 			if !slices.Equal(after.KaneoInstances, before.KaneoInstances) {
@@ -261,7 +262,7 @@ func TestChangeMadeAfterOpeningIsKept(t *testing.T) {
 	if err := s.App.SaveConfig(other); err != nil {
 		t.Fatal(err)
 	}
-	if got := load(t, s.App); got.PlansErr != nil || got.Plans != other.Plans {
+	if got := load(t, s.App); got.PlansErr != nil || !reflect.DeepEqual(got.Plans, other.Plans) {
 		t.Fatalf("the other process's settings do not load: %+v (%v)", got.Plans, got.PlansErr)
 	}
 	s.Press("enter") // the cursor starts on solo
@@ -275,7 +276,7 @@ func TestChangeMadeAfterOpeningIsKept(t *testing.T) {
 	if after.Plans.Tracking != "local" && after.Plans.Tracking != "" {
 		t.Errorf("tracking = %q, want local or empty", after.Plans.Tracking)
 	}
-	if after.Plans != want {
+	if !reflect.DeepEqual(after.Plans, want) {
 		t.Errorf("plans = %+v, want the Kaneo fields of %+v", after.Plans, other.Plans)
 	}
 }

@@ -100,7 +100,7 @@ func TestSaveInboxModeLeavesTheRest(t *testing.T) {
 // The settings of a repository cannot set the mode.
 func TestRepositoryCannotSetInboxMode(t *testing.T) {
 	with, _ := ParsePlanSettings([]byte(`{"tracking":"git","inboxMode":"checkpoints"}`))
-	if without, _ := ParsePlanSettings([]byte(`{"tracking":"git"}`)); with != without {
+	if without, _ := ParsePlanSettings([]byte(`{"tracking":"git"}`)); !reflect.DeepEqual(with, without) {
 		t.Errorf("%+v", with)
 	}
 }

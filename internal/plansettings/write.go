@@ -41,14 +41,16 @@ type fileLayout struct {
 	Tracking      string        `json:"tracking,omitempty"`
 	Kaneo         *fileKaneo    `json:"kaneo,omitempty"`
 	PlanRepo      *filePlanRepo `json:"planRepo,omitempty"`
+	// Hosts is written with its keys sorted, as encoding/json does for a map.
+	Hosts map[string]string `json:"hosts,omitempty"`
 }
 
 // Marshal renders ps as a layer file: two-space indented JSON with a trailing newline, keys
 // in the order minAgiVersion, tracking, kaneo.instance, kaneo.url, kaneo.project,
-// planRepo.remote, planRepo.product, empty fields omitted. Zero settings render as an empty
-// object.
+// planRepo.remote, planRepo.product, hosts (by host name), empty fields omitted. Zero settings
+// render as an empty object.
 func Marshal(ps config.PlanSettings) []byte {
-	l := fileLayout{MinAgiVersion: ps.MinAgiVersion, Tracking: ps.Tracking}
+	l := fileLayout{MinAgiVersion: ps.MinAgiVersion, Tracking: ps.Tracking, Hosts: ps.Hosts}
 	if k := (fileKaneo{Instance: ps.KaneoInstance, URL: ps.KaneoURL, Project: ps.KaneoProject}); k != (fileKaneo{}) {
 		l.Kaneo = &k
 	}
@@ -59,7 +61,7 @@ func Marshal(ps config.PlanSettings) []byte {
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	// A struct of strings always encodes.
+	// A struct of strings and a map of strings always encodes.
 	_ = enc.Encode(l)
 	return buf.Bytes()
 }
