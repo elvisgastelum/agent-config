@@ -398,22 +398,7 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 	}
 
 	// 4. schema
-	files, err := recordFiles(p.Dir)
-	var recs []record
-	var evs []Event
-	if err == nil {
-		recs, err = parseRecords(files)
-	}
-	if err == nil {
-		var fe map[string][]byte
-		if fe, err = eventFiles(p.Dir); err == nil {
-			evs, err = mergedEvents(nil, fe)
-		}
-	}
-	if err == nil {
-		err = checkExport(ctx, p.ID, recs, evs)
-	}
-	if err != nil {
+	if err := checkPlanDir(ctx, p.ID, p.Dir); err != nil {
 		return rep, refuse("schema", "fix the record file the problem names, or run \"agi run plan import\" if the engine holds the right data",
 			redact(err.Error(), tokens))
 	}
@@ -450,8 +435,7 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 	if err != nil {
 		return rep, err
 	}
-	type entry struct{ mode, sha, path string }
-	var tree []entry
+	var tree []treeEntry
 	var bad []string
 	for _, rec := range strings.Split(string(staged), "\x00") {
 		meta, path, ok := strings.Cut(rec, "\t")
@@ -459,8 +443,8 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 		if !ok || len(f) < 3 {
 			continue
 		}
-		tree = append(tree, entry{f[0], f[1], path})
-		if base := filepath.Base(path); strings.Contains(base, ".sqlite") || base == "settings.local.json" {
+		tree = append(tree, treeEntry{f[0], f[1], path})
+		if neverPublished(path) {
 			bad = append(bad, path+" is tracked by git")
 		}
 	}
@@ -489,33 +473,17 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 	}
 
 	// 7. secrets: the staged blobs of the changed paths that still exist
-	var scan []entry
-	var shas bytes.Buffer
+	var scan []treeEntry
 	for _, e := range tree {
-		if changed[e.path] && e.mode != "160000" {
+		if changed[e.path] {
 			scan = append(scan, e)
-			shas.WriteString(e.sha + "\n")
 		}
 	}
-	var found []string
-	if len(scan) > 0 {
-		blobs, err := git(nil, shas.Bytes(), "cat-file", "--batch")
-		if err != nil {
-			return rep, err
-		}
-		for _, e := range scan {
-			data, rest, err := nextBlob(blobs)
-			if err != nil {
-				return rep, err
-			}
-			blobs = rest
-			for _, m := range secretscan.Scan(e.path, data, tokens) {
-				if at := m.String(); !slices.Contains(found, at) {
-					found = append(found, at)
-				}
-			}
-		}
+	blobs, err := readBlobs(git, scan)
+	if err != nil {
+		return rep, err
 	}
+	found := scanBlobs(scan, blobs, tokens)
 	if len(found) > 0 {
 		return rep, refuse("secrets", "remove the value (rotate it if it was ever pushed), then publish again", found...)
 	}
@@ -601,6 +569,80 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 		return rep, &PushError{Plan: p.ID, Commit: rep.Commit, Remote: rep.RemoteDisplay, Ref: rep.Ref, SetUpstream: rep.SetUpstream, Err: pushErr}
 	}
 	return rep, nil
+}
+
+// gitFunc runs git with extra env entries and optional stdin; its errors are redacted.
+type gitFunc func(env []string, stdin []byte, args ...string) ([]byte, error)
+
+// treeEntry is one file of a git index or tree.
+type treeEntry struct{ mode, sha, path string }
+
+// neverPublished reports whether path is a file that no plan commit may hold: a SQLite file or the
+// personal settings.
+func neverPublished(path string) bool {
+	base := filepath.Base(path)
+	return strings.Contains(base, ".sqlite") || base == "settings.local.json"
+}
+
+// readBlobs returns the bytes of each entry, in the same order; a submodule has none.
+func readBlobs(git gitFunc, entries []treeEntry) ([][]byte, error) {
+	var shas bytes.Buffer
+	for _, e := range entries {
+		if e.mode != "160000" {
+			shas.WriteString(e.sha + "\n")
+		}
+	}
+	out := make([][]byte, len(entries))
+	if shas.Len() == 0 {
+		return out, nil
+	}
+	blobs, err := git(nil, shas.Bytes(), "cat-file", "--batch")
+	if err != nil {
+		return nil, err
+	}
+	for i, e := range entries {
+		if e.mode == "160000" {
+			continue
+		}
+		if out[i], blobs, err = nextBlob(blobs); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// scanBlobs returns where the entries, whose bytes are blobs, hold a secret; never the secret itself.
+func scanBlobs(entries []treeEntry, blobs [][]byte, tokens []string) []string {
+	var found []string
+	for i, e := range entries {
+		for _, m := range secretscan.Scan(e.path, blobs[i], tokens) {
+			if at := m.String(); !slices.Contains(found, at) {
+				found = append(found, at)
+			}
+		}
+	}
+	return found
+}
+
+// checkPlanDir runs the import checks on the record and event files of the plan folder dir.
+func checkPlanDir(ctx context.Context, id, dir string) error {
+	files, err := recordFiles(dir)
+	if err != nil {
+		return err
+	}
+	recs, err := parseRecords(files)
+	if err != nil {
+		return err
+	}
+	fe, err := eventFiles(dir)
+	if err != nil {
+		return err
+	}
+	evs, err := mergedEvents(nil, fe)
+	if err != nil {
+		return err
+	}
+	return checkExport(ctx, id, recs, evs)
 }
 
 // relInside returns dir relative to root, with forward slashes, and whether it is inside root.
