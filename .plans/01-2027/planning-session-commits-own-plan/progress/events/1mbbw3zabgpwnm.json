@@ -1,0 +1,14 @@
+{
+  "field": "*",
+  "key": {
+    "session_id": "thread:delegated-task:command%3Amcp%3Aa9fecf3a-3e3b-44c4-bae7-4a60eb250591%3Adelegate-task%3A600816f8-8555-4489-ab1a-a6a61b6fc42d",
+    "ticket_id": "PSC-F9GS5"
+  },
+  "table": "ticket_sessions",
+  "time": "2027-01-02T18:55:44.459Z",
+  "value": {
+    "ended_at": null,
+    "last_seen_at": "2027-01-02 18:55:44",
+    "started_at": "2027-01-02 18:55:44"
+  }
+}

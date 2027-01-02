@@ -1,0 +1,10 @@
+{
+  "field": "ended_at",
+  "key": {
+    "session_id": "thread:delegated-task:command%3Amcp%3Aa9fecf3a-3e3b-44c4-bae7-4a60eb250591%3Adelegate-task%3A216a989c-bd86-415e-bbbd-b0c5b161e576",
+    "ticket_id": "PSC-172FH"
+  },
+  "table": "ticket_sessions",
+  "time": "2027-01-02T19:52:34.735Z",
+  "value": "2027-01-02 19:52:34"
+}
