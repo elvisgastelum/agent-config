@@ -59,3 +59,13 @@ func TestExecRunnerHidesCredentials(t *testing.T) {
 		t.Errorf("credentials in %q", s)
 	}
 }
+
+func TestExecRunnerRunInput(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	out, err := ExecRunner{}.RunInput(context.Background(), t.TempDir(), "hello\n", "git", "hash-object", "--stdin")
+	if err != nil || strings.TrimSpace(string(out)) != "ce013625030ba8dba906f756967f9e9ca394464a" {
+		t.Errorf("out=%q err=%v", out, err)
+	}
+}
