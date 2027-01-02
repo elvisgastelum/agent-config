@@ -38,7 +38,7 @@ text can end its quotes or look like something agi says. An id or a name that ha
 
 **Author mismatch.** A record names its author, and [anyone can write another name there](plans.md#who-made-a-change). agi compares it with the
 author of the git commit that brought the text, and writes `AUTHOR MISMATCH` with that name when they differ. The handle
-must be the git `user.name`, without regard to case, spaces and `.`, `_` and `-`, or the part of `user.email` before the `@` (for the
+must be the git `user.name`, without regard to case, spaces and `.`, `_` and `-`, the [handle agi makes of that name](plans.md#who-made-a-change), or the part of `user.email` before the `@` (for the
 private addresses of GitHub and GitLab, the user name in them). When agi flags your own records, set `git config --global
 agi.actor` to a handle that fits. Whoever forges the commit too is not found: push access is trust.
 
