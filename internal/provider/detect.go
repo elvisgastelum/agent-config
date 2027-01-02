@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 	"github.com/elvisgastelum/agent-config/internal/products"
@@ -21,7 +22,8 @@ var publicHosts = map[string]planrepo.Provider{
 
 // Connect picks the tool that opens pull requests for the origin remote of the repo in dir. hosts is
 // as for PullRequests. The kind of a host comes from hosts, then from publicHosts, then from the one
-// tool that has a login for it; without any, GitHub is tried.
+// tool that has a login for it; without any, GitHub is tried. An ssh alias stands for the host that ssh
+// connects to, but what is set for the alias itself comes first.
 //
 // An Unavailable says why no tool can be used and what the user can do. A nil r uses ExecRunner.
 func Connect(ctx context.Context, r InputRunner, dir string, hosts map[string]planrepo.Provider) (*Forge, error) {
@@ -83,76 +85,101 @@ func connect(ctx context.Context, r InputRunner, dir string, hosts map[string]pl
 	if err != nil {
 		return nil, err
 	}
+	name := sshName(remote)
+	realHost := sync.OnceValue(func() string {
+		if name == "" {
+			return ""
+		}
+		return sshHostname(ctx, r, dir, name)
+	})
 	repo := parseRepo(remote)
-	host := repo.Host
-	if host == "" {
+	if repo.Host == "" {
+		// ssh allows aliases that are no host names, such as git_work.
+		if key, ok := products.RemoteKey(remote); ok && realHost() != "" {
+			_, path, _ := strings.Cut(key, "/")
+			repo = parseRepo("ssh://" + realHost() + "/" + path)
+		}
+	}
+	if repo.Host == "" {
 		return nil, unavailable("origin is not the URL of a server")
 	}
+	host, where := repo.Host, repo.Host // where is host for messages
 	known := logins{
 		run:     func(name string) RunInput { return bind(ctx, r, dir, name) },
 		answers: map[string]login{},
 	}
 
-	var asked []string // the tools that were asked which of them serves the host
 	kind, listed := hosts[host]
+	candidates := []string{host}
+	if !listed && publicHosts[host] == "" {
+		if real := realHost(); real != "" && real != host {
+			where = fmt.Sprintf("%s (ssh alias of %s)", host, real)
+			candidates = append(candidates, real)
+			if _, ok := hosts[real]; ok || publicHosts[real] != "" {
+				host, repo.Host = real, real
+				kind, listed = hosts[real]
+			}
+		}
+	}
+
+	var asked []string // the tools that were asked which of them serves the host
 	switch {
 	case kind == planrepo.ProviderGit:
-		return nil, unavailable("%s is set to plain git", host)
+		return nil, unavailable("%s is set to plain git", where)
 	case listed:
 		if _, ok := tools[kind]; !ok {
-			return nil, unavailable("this agi cannot open pull requests on %s (%s)", kind, host)
+			return nil, unavailable("this agi cannot open pull requests on %s (%s)", kind, where)
 		}
 	case publicHosts[host] != "":
 		kind = publicHosts[host]
 	default:
-		var found []planrepo.Provider
-		var names []string
-		for _, k := range publishers() {
-			t := tools[k]
-			answer := known.ask(t, host)
-			switch {
-			case answer.err != nil:
-				return nil, unavailable("agi cannot tell which tool serves %s: %s: %w; set the kind of the host in the settings",
-					host, t.Name, answer.err)
-			case answer.missing:
-				asked = append(asked, t.Name+" (not installed)")
-				continue
-			case answer.has:
-				found = append(found, k)
-				names = append(names, t.Name)
+		kind = planrepo.ProviderGitHub
+		for _, candidate := range candidates {
+			var found []planrepo.Provider
+			var names []string
+			asked = nil
+			for _, k := range publishers() {
+				t := tools[k]
+				answer := known.ask(t, candidate)
+				switch {
+				case answer.err != nil:
+					return nil, unavailable("agi cannot tell which tool serves %s: %s: %w; set the kind of the host in the settings",
+						where, t.Name, answer.err)
+				case answer.missing:
+					asked = append(asked, t.Name+" (not installed)")
+					continue
+				case answer.has:
+					found = append(found, k)
+					names = append(names, t.Name)
+				}
+				asked = append(asked, t.Name)
 			}
-			asked = append(asked, t.Name)
-		}
-		switch len(found) {
-		case 0:
-			kind = planrepo.ProviderGitHub
-		case 1:
-			kind = found[0]
-		default:
-			return nil, unavailable("%s all have a login for %s; set the kind of the host in the settings",
-				strings.Join(names, ", "), host)
+			if len(found) > 1 {
+				return nil, unavailable("%s all have a login for %s; set the kind of the host in the settings",
+					strings.Join(names, ", "), where)
+			}
+			if len(found) == 1 {
+				kind, host, repo.Host = found[0], candidate, candidate
+				break
+			}
 		}
 	}
 
 	t := tools[kind]
 	if t.Publisher == nil {
-		return nil, unavailable("this agi cannot open pull requests with %s (%s)", t.Name, host)
+		return nil, unavailable("this agi cannot open pull requests with %s (%s)", t.Name, where)
 	}
 	answer := known.ask(t, host)
-	resolved := host
-	if name := sshName(remote); name != "" && answer.err == nil && !answer.missing && !answer.has {
-		if real := sshHostname(ctx, r, dir, name); real != "" && real != host {
-			resolved = real
+	if answer.err == nil && !answer.missing && !answer.has {
+		// The kind was set for the alias itself, or GitHub is only tried.
+		if real := realHost(); real != "" && real != host {
+			where = fmt.Sprintf("%s (ssh alias of %s)", host, real)
 			if answer = known.ask(t, real); answer.has {
 				repo.Host = real
 			}
 		}
 	}
 
-	where := host
-	if resolved != host {
-		where = fmt.Sprintf("%s (ssh alias of %s)", host, resolved)
-	}
 	tried := t.Name
 	if len(asked) > 0 {
 		tried = strings.Join(asked, ", ")
