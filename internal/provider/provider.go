@@ -47,6 +47,7 @@ type PR struct {
 type Repo struct {
 	Host string // lower case, without a port
 	Path string // such as owner/name
+	Port string // of an origin over http or https when it is not the default one; only set by Forge
 }
 
 // Tool is the command-line tool of one kind of git server.
