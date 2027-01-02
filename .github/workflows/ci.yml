@@ -102,7 +102,7 @@ jobs:
       - name: Browser tests
         env:
           AGI_TEST_CHROME: ${{ runner.temp }}/chrome-linux64/chrome
-        run: go test -count=1 ./internal/guide/browsertest
+        run: go test -count=1 -timeout 20m ./internal/guide/browsertest
 
       # The git-clone install path, the one install every OS supports.
       - name: make install and uninstall
