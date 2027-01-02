@@ -287,7 +287,7 @@ func CommitPlanBranch(ctx context.Context, root string, p Plan, base, ancestor s
 		return rep, err
 	}
 	if old != "" {
-		same, forward, err := comparePlanBranch(git, old, base, tree, rel, changed[gi])
+		same, forward, err := comparePlanBranch(git, old, base, tree, rel, changed)
 		if err != nil {
 			return rep, err
 		}
@@ -478,11 +478,12 @@ func checkResult(ctx context.Context, id, rel string, entries []treeEntry, blobs
 	return checkPlanDir(ctx, id, dir)
 }
 
-// comparePlanBranch compares the plan branch at old with a new commit of tree on base. same: old
-// already holds the same plan in one commit of its own, which changes nothing but plan files. More
-// commits are never the same: a secret or another file could be in one and gone in the next, and
-// still be pushed. forward: base holds old, so a commit on base drops nothing of it. withIgnore compares .plans/.gitignore too.
-func comparePlanBranch(git gitFunc, old, base, tree, rel string, withIgnore bool) (same, forward bool, err error) {
+// comparePlanBranch compares the plan branch at old with a new commit on base: tree is its tree and
+// changed the paths it changes. same: old already holds the same plan in one commit of its own,
+// which changes nothing but plan files and makes every change of the new one. More commits are never
+// the same: a secret or another file could be in one and gone in the next, and still be pushed.
+// forward: base holds old, so a commit on base drops nothing of it.
+func comparePlanBranch(git gitFunc, old, base, tree, rel string, changed map[string]bool) (same, forward bool, err error) {
 	start, err := mergeBase(git, old, base)
 	if err != nil {
 		return false, false, err
@@ -504,22 +505,29 @@ func comparePlanBranch(git gitFunc, old, base, tree, rel string, withIgnore bool
 		out, err := git(rootEnv, nil, append([]string{"diff-tree", "-r", "--name-only", "-z", "--no-renames", a, b, "--"}, paths...)...)
 		return splitZ(out), err
 	}
-	gi := content.PlansDir + "/.gitignore"
-	paths := []string{rel}
-	if withIgnore {
-		paths = append(paths, gi)
-	}
-	if other, err := diff(old, tree, paths...); err != nil || len(other) > 0 {
-		return false, false, err
-	}
 	own, err := diff(start, old)
 	if err != nil {
 		return false, false, err
 	}
+	gi := content.PlansDir + "/.gitignore"
+	paths := []string{rel}
+	made := map[string]bool{}
 	for _, path := range own {
-		if path != gi && !strings.HasPrefix(path, rel+"/") {
+		made[path] = true
+		if path == gi {
+			paths = append(paths, gi)
+		} else if !strings.HasPrefix(path, rel+"/") {
 			return false, false, nil
 		}
+	}
+	// A change that old does not make would be lost: old only looks the same because it is older.
+	for path := range changed {
+		if !made[path] {
+			return false, false, nil
+		}
+	}
+	if other, err := diff(old, tree, paths...); err != nil || len(other) > 0 {
+		return false, false, err
 	}
 	return true, false, nil
 }

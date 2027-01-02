@@ -765,6 +765,22 @@ func TestCheckoutPlanBranchExisting(t *testing.T) {
 	}
 }
 
+// The target gained the same .plans/.gitignore as the unmerged plan branch.
+func TestCheckoutPlanBranchExistingIgnoreOnBase(t *testing.T) {
+	root, remote := ckRepo(t)
+	p := ckWritten(t, root)
+	body := ckRead(t, filepath.Join(root, ".plans", ".gitignore")) + "extra\n"
+	ckFile(t, root, ".plans/.gitignore", body)
+	first, _ := ckPublish(t, root, p, PlanCommitOptions{})
+	other := ckClone(t, remote)
+	ckFile(t, other, ".plans/.gitignore", body)
+	ckCommit(t, other, "same ignore", true)
+	again, _ := ckPublish(t, root, p, PlanCommitOptions{})
+	if !again.Existing || again.Commit != first.Commit {
+		t.Fatalf("report = %+v, want the existing commit %s", again, first.Commit)
+	}
+}
+
 func TestCheckoutPlanBranchRefusals(t *testing.T) {
 	t.Run("changed plan with an unmerged branch", func(t *testing.T) {
 		root, _ := ckRepo(t)
@@ -801,6 +817,45 @@ func TestCheckoutPlanBranchRefusals(t *testing.T) {
 		if diff := pgit(t, root, "diff", rep.Commit, ckBranch); diff != "" {
 			t.Fatalf("the branch tip differs from the plan: %s", diff)
 		}
+		base, ancestor := ckBase(t, root, p)
+		ckRefused(t, root, p, base, ancestor, PlanCommitOptions{}, "plan branch")
+	})
+	t.Run("only the branch changes .gitignore", func(t *testing.T) {
+		root, _ := ckRepo(t)
+		p := ckWritten(t, root)
+		ckPublish(t, root, p, PlanCommitOptions{})
+		wt := filepath.Join(t.TempDir(), "wt")
+		pgit(t, root, "worktree", "add", "-q", wt, ckBranch)
+		ckFile(t, wt, ".plans/.gitignore", ckRead(t, filepath.Join(wt, ".plans", ".gitignore"))+"stored-token-value-123456\n")
+		pgit(t, wt, "add", ".plans/.gitignore")
+		pgit(t, wt, "commit", "-q", "--amend", "--no-edit")
+		pgit(t, root, "worktree", "remove", "--force", wt)
+		base, ancestor := ckBase(t, root, p)
+		ckRefused(t, root, p, base, ancestor, PlanCommitOptions{}, "plan branch")
+	})
+	t.Run("a published .gitignore change is reverted here", func(t *testing.T) {
+		root, _ := ckRepo(t)
+		p := ckWritten(t, root)
+		before := ckRead(t, filepath.Join(root, ".plans", ".gitignore"))
+		ckFile(t, root, ".plans/.gitignore", before+"extra\n")
+		ckPublish(t, root, p, PlanCommitOptions{})
+		ckFile(t, root, ".plans/.gitignore", before)
+		base, ancestor := ckBase(t, root, p)
+		ckRefused(t, root, p, base, ancestor, PlanCommitOptions{}, "plan branch")
+	})
+	t.Run("a base change is reverted here after the publish", func(t *testing.T) {
+		const note = ".plans/12-2026/demo/notes/a.txt"
+		root, remote := ckRepo(t)
+		p := ckWritten(t, root)
+		ckFile(t, root, note, "v1\n")
+		ckCommit(t, root, "plan", true)
+		pubWrite(t, p, "notes/b.txt", "b\n")
+		ckPublish(t, root, p, PlanCommitOptions{})
+		other := ckClone(t, remote)
+		ckFile(t, other, note, "v2\n")
+		ckCommit(t, other, "v2", true)
+		pgit(t, root, "pull", "-q", "--ff-only", "origin", "main")
+		ckFile(t, root, note, "v1\n")
 		base, ancestor := ckBase(t, root, p)
 		ckRefused(t, root, p, base, ancestor, PlanCommitOptions{}, "plan branch")
 	})
