@@ -1,0 +1,9 @@
+{
+  "field": "pr_url",
+  "key": {
+    "id": "PSC-RRGPZ"
+  },
+  "table": "tickets",
+  "time": "2027-01-02T18:15:48.819Z",
+  "value": "https://github.com/elvisgastelum/agent-config/pull/358"
+}

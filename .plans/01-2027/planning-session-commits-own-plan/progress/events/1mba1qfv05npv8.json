@@ -1,0 +1,9 @@
+{
+  "field": "pr_url",
+  "key": {
+    "id": "PSC-AJAXC"
+  },
+  "table": "tickets",
+  "time": "2027-01-02T01:55:17.984Z",
+  "value": "https://github.com/elvisgastelum/agent-config/pull/356"
+}

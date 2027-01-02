@@ -1,0 +1,9 @@
+{
+  "field": "status",
+  "key": {
+    "id": "PSC-RRGPZ"
+  },
+  "table": "tickets",
+  "time": "2027-01-02T18:54:59.948Z",
+  "value": "done"
+}

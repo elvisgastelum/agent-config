@@ -1,0 +1,10 @@
+{
+  "field": "last_seen_at",
+  "key": {
+    "session_id": "thread:delegated-task:command%3Amcp%3Aaa76020e-73cd-4361-a257-f282bf369088%3Adelegate-task%3A83149cf3-9abf-4c24-ad00-aa12bda9c193",
+    "ticket_id": "PSC-AJAXC"
+  },
+  "table": "ticket_sessions",
+  "time": "2027-01-02T02:28:02.042Z",
+  "value": "2027-01-02 02:28:02"
+}

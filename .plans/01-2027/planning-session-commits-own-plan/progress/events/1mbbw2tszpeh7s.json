@@ -1,0 +1,9 @@
+{
+  "field": "status",
+  "key": {
+    "id": "PSC-172FH"
+  },
+  "table": "tickets",
+  "time": "2027-01-02T18:55:07.071Z",
+  "value": "in_progress"
+}
