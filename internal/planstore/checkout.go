@@ -21,6 +21,10 @@ type PlanCommitOptions struct {
 	Git     GitRunner                // nil -> ExecGit{}
 	Tokens  func() ([]string, error) // stored credential tokens to look for; nil -> none. Never printed.
 	Message string                   // commit title; "" -> "plan: publish <plan id>"
+	// Published is the commit of the plan branch on origin, "" when origin does not have it. With it,
+	// CommitPlanBranch makes no commit: it reports Published as Existing when that holds the plan, and
+	// refuses a changed plan.
+	Published string
 }
 
 // PlanCommitReport says what CommitPlanBranch did.
@@ -29,6 +33,7 @@ type PlanCommitReport struct {
 	Commit           string // the commit that holds the plan, at the tip of Branch; "" with NothingToPublish
 	Files            int    // paths the new commit changed
 	Existing         bool   // Branch already held this plan, so no commit was made
+	Held             bool   // with Existing: Published has the same plan files, but is not a commit of its own on base
 	NothingToPublish bool   // the base already holds this plan: no commit, no branch
 	Leftover         string // the temporary checkout when it could not be removed; "" normally
 }
@@ -278,6 +283,25 @@ func CommitPlanBranch(ctx context.Context, root string, p Plan, base, ancestor s
 	if len(changes) == 0 {
 		rep.NothingToPublish = true
 		return rep, nil
+	}
+
+	if opt.Published != "" {
+		same, _, err := comparePlanBranch(git, opt.Published, base, tree, rel, changed)
+		if err != nil {
+			return rep, err
+		}
+		if !same {
+			if rep.Held, err = holdsPlan(git, opt.Published, rel, local); err != nil {
+				return rep, err
+			}
+		}
+		if same || rep.Held {
+			rep.Commit, rep.Existing = opt.Published, true
+			return rep, nil
+		}
+		return rep, refuse("plan branch",
+			fmt.Sprintf("this agi cannot publish a changed plan again yet; look at the published one with \"git log origin/%s\", and add your changes to that branch with plain git", rep.Branch),
+			fmt.Sprintf("the plan was published before, and the branch %s on origin (%s) holds another version of it", rep.Branch, shortSHA(opt.Published)))
 	}
 
 	// 4. the plan branch: made here, or moved forward from a commit that base holds
@@ -540,6 +564,25 @@ func comparePlanBranch(git gitFunc, old, base, tree, rel string, changed map[str
 		return false, false, err
 	}
 	return true, false, nil
+}
+
+// holdsPlan reports whether the plan folder rel of commit has exactly the files of local.
+func holdsPlan(git gitFunc, commit, rel string, local planFiles) (bool, error) {
+	held, err := commitFiles(git, commit, rel)
+	if err != nil {
+		return false, err
+	}
+	n := 0
+	for path, f := range local {
+		if !f.exists() || !strings.HasPrefix(path, rel+"/") {
+			continue
+		}
+		if held[path] != f {
+			return false, nil
+		}
+		n++
+	}
+	return n == len(held), nil
 }
 
 // branchTip returns the commit of the full ref name, or "" when there is no such branch.
