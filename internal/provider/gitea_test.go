@@ -563,6 +563,8 @@ func TestGiteaPublishFailures(t *testing.T) {
 		{"no write scope", "POST", scope, nil, true, "required scope"},
 		{"not found", "repo", `{"message":"not found"}`, nil, true, "cannot see o/r"},
 		{"not found on an old server", "repo", `{"message":"The target couldn't be found."}`, nil, true, "cannot see o/r"},
+		{"no owner", "repo", `{"message":"GetUserByName","errors":["user redirect does not exist"]}`, nil, true, "cannot see o/r"},
+		{"public token", "repo", `{"message":"token scope is limited to public repos"}`, nil, true, "cannot see o/r"},
 		{"exists", "POST", `{"message":"pull request already exists"}`, nil, false, "tea api repos/o/r/pulls: pull request already exists"},
 		{"500", "find", `{"message":""}`, nil, false, "tea api repos/o/r/pulls: the server gave no reason"},
 		{"403", "POST", "", nil, false, "the server gave no reason"},

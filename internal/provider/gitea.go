@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -315,6 +316,10 @@ func giteaHasLogin(run RunInput, host string) (bool, error) {
 	return err == nil, err
 }
 
+// giteaHidden matches what servers answer for a repository that the account cannot see. Gitea v1.25.0
+// names only the failed lookup when the owner does not exist.
+var giteaHidden = regexp.MustCompile(`(?i)not found|couldn't be found|^GetUserByName$|limited to public repos`)
+
 // giteaRepo is the login for repo and the endpoint of the repository under its current name, which
 // writes need.
 func giteaRepo(run RunInput, repo Repo) (login, endpoint string, err error) {
@@ -331,8 +336,7 @@ func giteaRepo(run RunInput, repo Repo) (login, endpoint string, err error) {
 	if errors.As(err, &server) {
 		err = giteaRefusal(run.NoInput, found.Name, "repos/"+path, server)
 		var u Unavailable
-		text := strings.ToLower(server.message)
-		if !errors.As(err, &u) && (strings.Contains(text, "not found") || strings.Contains(text, "couldn't be found")) {
+		if !errors.As(err, &u) && giteaHidden.MatchString(server.message) {
 			err = Unavailable{fmt.Errorf("the account cannot see %s, or %s does not have it: %w", repo.Path, repo.Host, err)}
 		}
 	}
