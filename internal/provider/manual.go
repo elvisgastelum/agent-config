@@ -34,7 +34,10 @@ func OpenCommand(ctx context.Context, r InputRunner, dir string, hosts map[strin
 		// The tools need the real host. As in connect, what is set for the alias itself comes first, and
 		// the alias may be no host name.
 		if key, ok := products.RemoteKey(remote); ok {
-			if host := sshHostname(ctx, r, dir, name); host != "" {
+			host := sshHostname(ctx, r, dir, name)
+			// A host that is set and looks like a server can have another name for ssh alone.
+			server := kind != "" && strings.Contains(repo.Host, ".") && kindOf(host) == ""
+			if host != "" && !server {
 				_, path, _ := strings.Cut(key, "/")
 				repo = parseRepo("ssh://" + host + "/" + path)
 				if kind == "" {

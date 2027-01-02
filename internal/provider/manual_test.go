@@ -71,6 +71,8 @@ func TestOpenCommand(t *testing.T) {
 			hostname: host, want: gh(host + "/o/r"), ssh: true},
 		{name: "ssh alias with its own setting", url: "git@work:o/r.git", hosts: map[string]planrepo.Provider{"work": github},
 			hostname: "github.com", want: gh("github.com/o/r"), ssh: true},
+		{name: "set server with another ssh host", url: "git@git.example.com:o/r.git", hosts: map[string]planrepo.Provider{host: gitlab},
+			hostname: "ssh.example.com", want: strings.Replace(glab, "gitlab.com", host, 1), ssh: true},
 		{name: "port", url: "https://git.example.com:8443/o/r.git", hosts: map[string]planrepo.Provider{host: gitlab},
 			want: strings.Replace(glab, "gitlab.com", host+":8443", 1)},
 		{name: "ssh fails", url: "git@work:o/r.git", hostname: "github.com", sshErr: errors.New("no ssh"), ssh: true},
