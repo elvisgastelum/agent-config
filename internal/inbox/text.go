@@ -102,13 +102,16 @@ func mismatch(what string, o planstore.Origin, file string, by map[string]planre
 
 // isAuthor reports whether the author of a commit can be the person with the handle. agi records the handle of
 // agi.actor or user.name, and git the user.name and user.email, so the handle must be the name, without regard to
-// case, spaces and punctuation, or the part of the address before the @. The addresses that GitHub and GitLab give
+// case, spaces and punctuation, the handle that agi makes of the name, or the part of the address before the @. The addresses that GitHub and GitLab give
 // out to hide the real one hold the handle after a number.
 func isAuthor(actor string, a planrepo.Author) bool {
 	if actor == "" {
 		return false
 	}
 	if fold(a.Name) == fold(actor) {
+		return true
+	}
+	if h, ok := planstore.HandleFromName(a.Name); ok && fold(h) == fold(actor) {
 		return true
 	}
 	user, host, _ := strings.Cut(a.Email, "@")

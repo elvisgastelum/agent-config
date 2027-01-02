@@ -240,7 +240,9 @@ func TestOriginOf(t *testing.T) {
 		{name: "nothing known"},
 		{name: "only an email", config: "[user]\n\temail = ada@example.com\n"},
 		{name: "email as name", config: "[user]\n\tname = ada@example.com\n\temail = ada@example.com\n"},
-		{name: "full name", config: "[user]\n\tname = Ada Lovelace\n"},
+		{name: "full name", config: "[user]\n\tname = Ada Lovelace\n", want: Origin{Actor: "ada-lovelace"}},
+		{name: "full own key", config: "[user]\n\tname = ada\n[agi]\n\tactor = Ada King\n", want: Origin{Actor: "ada-king"}},
+		{name: "name without a Latin form", config: "[user]\n\tname = Ада\n"},
 		{name: "name is a handle", config: "[user]\n\tname = ada\n", want: Origin{Actor: "ada"}},
 		{name: "own key first", config: "[user]\n\tname = ada\n[agi]\n\tactor = ada-l\n", want: Origin{Actor: "ada-l"}},
 		{name: "bad own key", config: "[user]\n\tname = ada\n[agi]\n\tactor = ada@example.com\n"},
@@ -274,6 +276,25 @@ func TestOriginOf(t *testing.T) {
 	}
 	if _, err := OriginOf(context.Background(), repo); err == nil || strings.Contains(err.Error(), "ada") {
 		t.Errorf("broken config: err = %v, want one without its text", err)
+	}
+}
+
+func TestHandleFromName(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("a", 63)
+	for name, want := range map[string]string{
+		"ada": "ada", "Ada_L.2": "Ada_L.2",
+		"Ana Lopez": "ana-lopez", "  Ana   M. López ": "ana-m-lopez", "Ana Lope\u0301z": "ana-lopez",
+		"José": "jose", "Søren Straße": "soren-strasse", "Conan O'Brien": "conan-obrien",
+		"Lopez, Ana (ACME)": "lopez-ana-acme", long + " b": long,
+		// No handle: nothing left, an email address, or a letter that has no plain Latin form.
+		"": "", "...": "", "ada@example.com": "", "Ada <ada@example.com>": "",
+		"\u0430na": "", "Ana 王": "", "an\u200ba": "", "\uff41\uff4e\uff41": "",
+	} {
+		got, ok := HandleFromName(name)
+		if ok != (want != "") || ok && got != want {
+			t.Errorf("HandleFromName(%q) = %q, %v, want %q", name, got, ok, want)
+		}
 	}
 }
 

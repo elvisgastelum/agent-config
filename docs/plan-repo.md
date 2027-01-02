@@ -14,7 +14,7 @@ This page is the guide: read it from the top to set one up. Three more pages go 
 
 - **Every machine and CI needs an `agi` newer than v0.36.0.** v0.36.0 and older cannot read a `.plans/settings.json` that names a plan repo or has `"tracking": "plan-repo"`, so update first and commit such a file afterwards.
 - **git 2.34 or newer**, and a remote with an `https` or `ssh` URL that your git reaches without a question. A sync never asks for anything: load an ssh key that has a passphrase into `ssh-agent`, and connect to a new ssh host once yourself.
-- **Everyone needs a handle**, which every change records. agi takes git's `user.name` when that is a handle, such as `ana`. For a full name, set one: `git config --global agi.actor <handle>`. It should fit your commits, or your teammates see an [`AUTHOR MISMATCH`](plan-repo-agents.md#the-inbox) beside your records.
+- **Everyone needs a handle**, which every change records. agi makes it from git's `user.name`: `ana` stays `ana`, and `Ana López` is `ana-lopez`. Only when the name is an email address or has letters that are not Latin, set one: `git config --global agi.actor <handle>`. It should fit your commits, or your teammates see an [`AUTHOR MISMATCH`](plan-repo-agents.md#the-inbox) beside your records.
 - **Everyone who can read the plan repo reads all of it, and everyone who can push to it is trusted** to write any plan in it.
 
 ## Start

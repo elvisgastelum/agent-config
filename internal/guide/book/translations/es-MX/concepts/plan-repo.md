@@ -1,7 +1,7 @@
 ---
 title: Repo de planes
 summary: Un solo repositorio de git para los planes, las especificaciones y los sprints de todo un equipo
-source: 1504899c867c
+source: 2b5b1784abf6
 ---
 
 Un [plan](../start/glossary.md#plan) en `.plans` pertenece a un repositorio de código. Cuando un equipo tiene varios, un ticket de uno muchas veces espera a un ticket de otro, y nadie lo ve. Un repo de planes resuelve esto: un solo repositorio de git que guarda los planes, los [PRD](../start/glossary.md#prd) y las páginas de sprints de todos ellos.
@@ -18,7 +18,7 @@ No hay que mantener ningún servidor. agi guarda una copia del repo de planes en
 
 - Todas las computadoras, y tus comprobaciones automáticas (CI), necesitan agi v0.37.0 o más nuevo. Las versiones anteriores se detienen en el archivo de configuración que nombra un repo de planes.
 - Necesitas git 2.34 o más nuevo, y una dirección `https` o `ssh` a la que git llegue sin pedir contraseña.
-- Cada persona necesita un nombre corto, que agi escribe junto a sus cambios. Si tu `user.name` de git es un nombre completo con espacios, pon un nombre corto que vaya con él. Para Ana Lopez es `git config --global agi.actor ana-lopez`, o la parte de su correo de git antes de la `@`. Si tu nombre tiene letras como `é`, usa esa parte del correo. Con cualquier otro nombre, tu equipo ve `AUTHOR MISMATCH` junto a tus decisiones.
+- agi escribe un nombre corto junto a tus cambios y lo forma a partir de tu `user.name` de git: Ana López queda registrada como `ana-lopez`. No tienes que cambiar nada. Solo si tu nombre es una dirección de correo, o tiene letras que no son latinas, pon tú un nombre corto, de preferencia la parte de tu correo de git antes de la `@`: `git config --global agi.actor ana`.
 - Quien puede leer el repo de planes lo lee todo. Quien puede subir cambios a él puede cambiar cualquier plan que tenga.
 
 ## Configúralo {#set-it-up}

@@ -188,7 +188,7 @@ func TestRefusals(t *testing.T) {
 	}
 	t.Setenv("GIT_CONFIG_COUNT", "1") // nobody's handle
 	t.Setenv("GIT_CONFIG_KEY_0", planstore.ActorKey)
-	t.Setenv("GIT_CONFIG_VALUE_0", "Ana Of Pay")
+	t.Setenv("GIT_CONFIG_VALUE_0", "ana@example.com")
 	for tool, args := range map[string]map[string]any{
 		"claim": {"ticket": "B1"}, "progress": {"ticket": "B1", "status": "done"}, "decide": decide(), "block": {"blocker": "B1", "blocked": "A1"},
 	} {

@@ -145,12 +145,12 @@ repo do not get these keys, because agi v0.36.0 and older refuse them.
 
 | Key | Value |
 | --- | --- |
-| `actor` | The handle of the person: `git config agi.actor`, or git's `user.name` when that is a handle (letters, digits, `-`, `_` and `.`) and not a full name |
+| `actor` | The handle of the person, from `git config agi.actor`, or from git's `user.name` when that is not set. A value that is a handle (letters, digits, `-`, `_` and `.`) stays as it is; another one is converted, so `Ana López` is `ana-lopez` |
 | `repo` | The code repo the change was made from, as `host/path` of its remote `origin`, without credentials. Left out when there is none |
 | `session` | The id of the agent session (`T3CODE_THREAD_ID`, `CLAUDE_CODE_SESSION_ID` or `CODEX_THREAD_ID`, the first that is set). Left out outside a session |
 
 An email address is never recorded, nor the part before its `@`, and agi does not read git's
-`user.email`. When agi finds no handle it refuses the write and names the command that sets one:
+`user.email`. A name that is an email address, or has a letter with no plain Latin form, gives no handle. When agi finds no handle it refuses the write and names the command that sets one:
 `git config --global agi.actor <handle>`.
 
 agi sets the three values of a new decision itself, whatever the SQL statement gives them, and they
