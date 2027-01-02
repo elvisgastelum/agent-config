@@ -172,3 +172,18 @@ func webURL(s string) string {
 	u.User, u.RawQuery, u.ForceQuery, u.Fragment, u.RawFragment = nil, "", false, "", ""
 	return u.String()
 }
+
+// webPort is the port of an http or https URL, or "" for the default one and for any other URL.
+func webPort(s string) string {
+	scheme, rest, _ := strings.Cut(s, "://")
+	usual, web := map[string]string{"http": "80", "https": "443"}[strings.ToLower(scheme)]
+	if !web {
+		return ""
+	}
+	authority, _, _ := strings.Cut(rest, "/")
+	_, port, _ := strings.Cut(authority[strings.LastIndexByte(authority, '@')+1:], ":")
+	if port == usual {
+		return ""
+	}
+	return port
+}
