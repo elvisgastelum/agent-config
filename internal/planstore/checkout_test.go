@@ -859,6 +859,23 @@ func TestCheckoutPlanBranchRefusals(t *testing.T) {
 		base, ancestor := ckBase(t, root, p)
 		ckRefused(t, root, p, base, ancestor, PlanCommitOptions{}, "plan branch")
 	})
+	t.Run("an unmerged published change is set back over a newer base change", func(t *testing.T) {
+		const note = ".plans/12-2026/demo/notes/a.txt"
+		root, remote := ckRepo(t)
+		p := ckWritten(t, root)
+		ckFile(t, root, note, "top0\nmid\nmid\nmid\nend0\n")
+		ckCommit(t, root, "plan", true)
+		ckFile(t, root, note, "top1\nmid\nmid\nmid\nend0\n")
+		ckPublish(t, root, p, PlanCommitOptions{})
+		other := ckClone(t, remote)
+		ckFile(t, other, note, "top0\nmid\nmid\nmid\nend2\n")
+		ckCommit(t, other, "end2", true)
+		pgit(t, root, "checkout", "-q", "--", note)
+		pgit(t, root, "pull", "-q", "--ff-only", "origin", "main")
+		ckFile(t, root, note, "top1\nmid\nmid\nmid\nend0\n")
+		base, ancestor := ckBase(t, root, p)
+		ckRefused(t, root, p, base, ancestor, PlanCommitOptions{}, "plan branch")
+	})
 	t.Run("checked out and needing a move", func(t *testing.T) {
 		root, _ := ckRepo(t)
 		p := ckWritten(t, root)

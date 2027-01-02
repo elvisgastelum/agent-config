@@ -526,6 +526,16 @@ func comparePlanBranch(git gitFunc, old, base, tree, rel string, changed map[str
 			return false, false, nil
 		}
 	}
+	// Nor may base have changed such a path since old forked: merging old would lose a revert of it.
+	since, err := diff(start, base, rel, gi)
+	if err != nil {
+		return false, false, err
+	}
+	for _, path := range since {
+		if changed[path] {
+			return false, false, nil
+		}
+	}
 	if other, err := diff(old, tree, paths...); err != nil || len(other) > 0 {
 		return false, false, err
 	}
