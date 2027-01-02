@@ -30,10 +30,13 @@ var originFields = [3]string{"actor", "repo", "session"}
 func (o Origin) values() [3]string { return [3]string{o.Actor, o.Repo, o.Session} }
 
 var (
-	handlePattern = regexp.MustCompile(`^[A-Za-z0-9_](?:[A-Za-z0-9_.-]{0,62}[A-Za-z0-9_])?$`)
+	handlePattern = regexp.MustCompile(`^[A-Za-z0-9_](?:[A-Za-z0-9_.-]{0,62}[A-Za-z0-9_])?$`) // at most maxHandle characters
 	// A T3 Code thread id has ":" and "%"; no slash or backslash, so a session is never a path.
 	sessionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:%-]{0,199}$`)
 )
+
+// maxHandle is the longest handle.
+const maxHandle = 64
 
 // ActorKey is the git config key a person's handle is read from.
 const ActorKey = "agi.actor"
@@ -92,8 +95,8 @@ func decodeOrigin(raw map[string]any) Origin {
 
 // OriginOf is the Origin of a change made from the code repo that dir is in.
 //
-// The actor is git's agi.actor, or git's user.name when that is a handle, as opposed to a full name.
-// Git's user.email is never read. Without either the actor is empty, and Plan.Origin then refuses
+// The actor is HandleFromName of git's agi.actor, or of git's user.name when agi.actor is not set.
+// Git's user.email is never read. Without a handle the actor is empty, and Plan.Origin then refuses
 // writes with ErrNoActor. The repo comes from the remote origin. The session is the first id among
 // the variables of sessionVars.
 func OriginOf(ctx context.Context, dir string) (Origin, error) {
@@ -103,13 +106,13 @@ func OriginOf(ctx context.Context, dir string) (Origin, error) {
 		return Origin{}, err
 	}
 	if actor == "" {
-		// A set but invalid agi.actor is not replaced by another name: the write is refused.
+		// A set agi.actor without a handle is not replaced by another name: the write is refused.
 		if actor, err = gitConfig(ctx, dir, "user.name"); err != nil {
 			return Origin{}, err
 		}
 	}
-	if ValidHandle(actor) {
-		o.Actor = actor
+	if handle, ok := HandleFromName(actor); ok {
+		o.Actor = handle
 	}
 	// get-url, not the config value: an insteadOf shorthand such as "gh:team/app" names no host.
 	url, err := gitLine(ctx, dir, "remote", "get-url", "origin")

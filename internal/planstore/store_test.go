@@ -131,7 +131,7 @@ func TestStoreWithoutHandle(t *testing.T) {
 	r := planrepotest.New(t)
 	code := r.A.Connect(r)
 	p := newPlan(t, openStore(t, code, code.Dir), "slice")
-	r.A.Git("config", "--global", "user.name", "Ana Lopez")
+	r.A.Git("config", "--global", "user.name", "ana@example.com")
 	s := openStore(t, code, code.Dir)
 	p, _, err := s.Find(ctx, p.ID)
 	if err != nil {

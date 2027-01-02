@@ -440,6 +440,8 @@ func TestIsAuthor(t *testing.T) {
 		{"ana", "Ana Lopez", "ana@users.noreply.github.com", true},
 		{"ana", "Ana Lopez", "lopez@example.com", false},
 		{"ana", "Mallory", "123+mallory@users.noreply.github.com", false},
+		{"ana-m-lopez", "Ana M. López", "x@example.com", true},
+		{"obrien", "O'Brien", "x@example.com", true},
 		{"ana", "\u0430na", "", false}, // a Cyrillic letter
 		{"", "", "", false},
 		{"", "ana", "ana@example.com", false},
