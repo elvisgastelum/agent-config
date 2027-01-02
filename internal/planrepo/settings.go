@@ -58,8 +58,6 @@ const (
 	ProviderGit Provider = "git"
 )
 
-var providers = []Provider{ProviderGitHub, ProviderGitLab, ProviderGitea, ProviderGit}
-
 // Product is a product of the team. ID is safe as a folder name on every system and unique in the
 // file; the other fields are empty when unset.
 type Product struct {
@@ -278,8 +276,8 @@ func parseHosts(raw json.RawMessage) (map[string]Provider, error) {
 		if err != nil {
 			return nil, fmt.Errorf("hosts.%w", err)
 		}
-		if !slices.Contains(providers, Provider(v)) {
-			return nil, fmt.Errorf("hosts.%s: unknown provider %q (want github, gitlab, gitea or git)", host, v)
+		if err := products.ValidateHostKind(v); err != nil {
+			return nil, fmt.Errorf("hosts.%s: %w", host, err)
 		}
 		hosts[host] = Provider(v)
 	}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/gitroot"
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
 
 const (
@@ -45,8 +46,10 @@ type Settings struct {
 	// PlanRepoRemote and PlanRepoProduct name the team's plan repo and this repo's product in it.
 	// They are both empty when the plans live in the repo itself.
 	PlanRepoRemote, PlanRepoProduct string
+	// Hosts is the kind of git server behind a host, as provider.Connect takes it; nil when none.
+	Hosts map[string]planrepo.Provider
 	// Sources names the file each set field came from, keyed "tracking", "kaneo.url",
-	// "kaneo.project" and "planRepo"; unset fields are absent.
+	// "kaneo.project", "planRepo" and "hosts"; unset fields are absent.
 	Sources map[string]string
 }
 
@@ -106,7 +109,7 @@ func Resolve(l Layers) (Settings, error) {
 }
 
 // ParseLayer is config.ParsePlanSettings for the layer file of scope: only the team file may set
-// a minimum agi version and a plan repo. Its errors never name the file: callers prefix it.
+// a minimum agi version, a plan repo and hosts. Its errors never name the file: callers prefix it.
 func ParseLayer(scope Scope, data []byte) (config.PlanSettings, error) {
 	ps, err := config.ParsePlanSettings(data)
 	if err == nil && scope == ScopePersonal {
@@ -116,6 +119,8 @@ func ParseLayer(scope Scope, data []byte) (config.PlanSettings, error) {
 			key = config.MinAgiVersionKey
 		case ps.PlanRepoRemote != "":
 			key = config.PlanRepoKey
+		case ps.Hosts != nil:
+			key = config.HostsKey
 		}
 		if key != "" {
 			err = fmt.Errorf("%s: set it in the committed %s/%s only", key, Dir, RepoFile)
@@ -176,6 +181,13 @@ func apply(s *Settings, l Layers, ps config.PlanSettings, file, instancePath str
 	if ps.PlanRepoRemote != "" {
 		s.PlanRepoRemote, s.PlanRepoProduct = ps.PlanRepoRemote, ps.PlanRepoProduct
 		s.Sources["planRepo"] = file
+	}
+	if len(ps.Hosts) > 0 {
+		s.Hosts = make(map[string]planrepo.Provider, len(ps.Hosts))
+		for host, kind := range ps.Hosts {
+			s.Hosts[host] = planrepo.Provider(kind)
+		}
+		s.Sources["hosts"] = file
 	}
 	return nil
 }

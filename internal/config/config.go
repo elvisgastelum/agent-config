@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strconv"
@@ -206,6 +207,9 @@ type PlanSettings struct {
 	// remote of the team's plan repo and this repo's product in it. Both or neither are set, in
 	// .plans/settings.json only.
 	PlanRepoRemote, PlanRepoProduct string
+	// Hosts is JSON hosts: the kind of git server behind a host; .plans/settings.json only; nil
+	// when the key is absent.
+	Hosts map[string]string
 }
 
 // MinAgiVersionKey is the settings key of PlanSettings.MinAgiVersion.
@@ -214,8 +218,11 @@ const MinAgiVersionKey = "minAgiVersion"
 // PlanRepoKey is the settings key of PlanSettings.PlanRepoRemote and PlanRepoProduct.
 const PlanRepoKey = "planRepo"
 
+// HostsKey is the settings key of PlanSettings.Hosts.
+const HostsKey = "hosts"
+
 // IsZero reports whether no setting is set.
-func (p PlanSettings) IsZero() bool { return p == PlanSettings{} }
+func (p PlanSettings) IsZero() bool { return reflect.DeepEqual(p, PlanSettings{}) }
 
 // KaneoInstance names a Kaneo server. Tokens never live in config files.
 type KaneoInstance struct {
@@ -546,6 +553,15 @@ func parsePlans(v value, prefix string) (PlanSettings, error) {
 			var err error
 			ps.PlanRepoRemote, ps.PlanRepoProduct, err = parsePlanRepo(m, path)
 			fail(err)
+		case HostsKey:
+			// As for the minimum: the global config has no hosts.
+			if prefix != "" {
+				fail(fmt.Errorf("%s: unknown field", path))
+				continue
+			}
+			var err error
+			ps.Hosts, err = parseHosts(m, path)
+			fail(err)
 		default:
 			if !strings.Contains(strings.ToLower(k), "token") {
 				fail(fmt.Errorf("%s: unknown field", path))
@@ -579,6 +595,28 @@ func parsePlanRepo(v value, path string) (remote, product string, err error) {
 		return "", "", err
 	}
 	return remote, product, nil
+}
+
+// parseHosts validates the "hosts" object at path. It returns nil only when it is invalid.
+func parseHosts(v value, path string) (map[string]string, error) {
+	if v.kind != kindObject {
+		return nil, fmt.Errorf("%s: must be an object", path)
+	}
+	hosts := make(map[string]string, len(v.keys))
+	for _, host := range v.keys {
+		if err := products.ValidateHost(host); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		m := v.obj[host]
+		if !m.isString() {
+			return nil, fmt.Errorf("%s.%s: must be a string", path, host)
+		}
+		if err := products.ValidateHostKind(m.str); err != nil {
+			return nil, fmt.Errorf("%s.%s: %w", path, host, err)
+		}
+		hosts[host] = m.str
+	}
+	return hosts, nil
 }
 
 // parseInstances validates "kaneoInstances", keeping every instance whose name and url are
