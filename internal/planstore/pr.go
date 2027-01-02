@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
 )
@@ -53,6 +54,7 @@ type PlanPRError struct {
 	Plan, Branch, Commit string
 	Problem              string // what did not work, redacted
 	OnOrigin             bool   // the plan branch is on origin
+	Unsure               bool   // the push may have reached origin
 	Steps                string // what to run by hand, each line indented
 	Again                string // the command that runs the publish again
 	Err                  error  // the cause, for errors.Is; its text may hold a secret
@@ -63,6 +65,8 @@ func (e *PlanPRError) Error() string {
 	where := "Nothing was pushed"
 	if e.OnOrigin {
 		where = "The branch is pushed to origin"
+	} else if e.Unsure {
+		where = "The push may still have reached origin"
 	}
 	return fmt.Sprintf("plan %s is committed as %s on the branch %s, but %s\n%s, and the plan files stay as they are. To finish by hand, from the project folder:\n%s\nThen, or when the cause is fixed, run the same command again. It makes only the steps that are missing:\n  %s",
 		e.Plan, shortSHA(e.Commit), e.Branch, e.Problem, where, e.Steps, e.Again)
@@ -109,7 +113,7 @@ func PublishPlanPR(ctx context.Context, root string, p Plan, opt PlanPROptions) 
 	if err != nil {
 		return rep, err
 	}
-	onOrigin := opt.Published != ""
+	onOrigin, unsure := opt.Published != "", false
 	if rep.NothingToPublish {
 		if onOrigin {
 			// Only for the report: a server that cannot be asked changes nothing here.
@@ -125,7 +129,7 @@ func PublishPlanPR(ctx context.Context, root string, p Plan, opt PlanPROptions) 
 		Body: fmt.Sprintf("This pull request holds the plan `%s`, in the folder `%s`.", p.ID, folder)}
 	var forge PlanForge
 	fail := func(problem string, cause error) error {
-		e := &PlanPRError{Plan: p.ID, Branch: rep.Branch, Commit: rep.Commit, Problem: problem, OnOrigin: onOrigin, Again: opt.Again, Err: cause}
+		e := &PlanPRError{Plan: p.ID, Branch: rep.Branch, Commit: rep.Commit, Problem: problem, OnOrigin: onOrigin, Unsure: unsure, Again: opt.Again, Err: cause}
 		if cause != nil {
 			e.Problem += ": " + redact(cause.Error(), tokens)
 		}
@@ -186,6 +190,17 @@ func PublishPlanPR(ctx context.Context, root string, p Plan, opt PlanPROptions) 
 			rep.Leftovers = append(rep.Leftovers, leftover)
 		}
 		if err != nil {
+			// The branch can be there all the same: the connection broke late, or the run was stopped.
+			cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+			defer cancel()
+			if gitIn, _, tokenErr := opt.runners(cctx); tokenErr != nil {
+				unsure = true
+			} else if tip, lsErr := originTip(gitIn(root), rep.Branch); lsErr != nil {
+				unsure = true
+			} else {
+				onOrigin = tip == rep.Commit
+				unsure = !onOrigin && ctx.Err() != nil
+			}
 			return rep, fail("the push to origin failed", err)
 		}
 		onOrigin, rep.Pushed = true, true
@@ -203,20 +218,28 @@ func PublishPlanPR(ctx context.Context, root string, p Plan, opt PlanPROptions) 
 
 // fetchBranch fetches a branch of origin and returns its tip, or "" when origin does not have it.
 func fetchBranch(git gitFunc, branch string) (string, error) {
+	tip, err := originTip(git, branch)
+	if err != nil || tip == "" {
+		return "", err
+	}
+	tracking := "refs/remotes/origin/" + branch
+	if _, err := git(nil, nil, "fetch", "-q", "--no-tags", "--no-recurse-submodules", "origin", "+refs/heads/"+branch+":"+tracking); err != nil {
+		return "", err
+	}
+	return commitID(git, tracking)
+}
+
+// originTip asks origin for the tip of a branch, "" when it does not have it. It fetches nothing.
+func originTip(git gitFunc, branch string) (string, error) {
 	ref := "refs/heads/" + branch
 	out, err := git(nil, nil, "ls-remote", "--heads", "origin", ref)
 	if err != nil {
 		return "", err
 	}
 	for _, line := range strings.Split(string(out), "\n") {
-		if f := strings.Fields(line); len(f) != 2 || f[1] != ref {
-			continue
+		if f := strings.Fields(line); len(f) == 2 && f[1] == ref {
+			return f[0], nil
 		}
-		tracking := "refs/remotes/origin/" + branch
-		if _, err := git(nil, nil, "fetch", "-q", "--no-tags", "--no-recurse-submodules", "origin", "+"+ref+":"+tracking); err != nil {
-			return "", err
-		}
-		return commitID(git, tracking)
 	}
 	return "", nil
 }

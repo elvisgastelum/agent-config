@@ -46,7 +46,7 @@ func TestOpenCommand(t *testing.T) {
 	gh := func(repo string) string {
 		return "gh pr create --repo " + repo + " --head plan/x --base main --title " + title + " --body " + body
 	}
-	glab := "glab mr create --source-branch plan/x --target-branch main --title " + title + " --description " + body + " --yes"
+	glab := "glab mr create --repo https://gitlab.com/o/r --source-branch plan/x --target-branch main --title " + title + " --description " + body + " --yes"
 	tea := "tea pulls create --head plan/x --base main --title " + title + " --description " + body
 	for _, tc := range []struct {
 		name     string
@@ -61,13 +61,18 @@ func TestOpenCommand(t *testing.T) {
 		{name: "gitlab.com", url: "https://gitlab.com/o/r.git", want: glab},
 		{name: "gitea.com", url: "https://gitea.com/o/r.git", want: tea},
 		{name: "host in hosts", url: "https://git.example.com/o/r.git", hosts: map[string]planrepo.Provider{host: gitea}, want: tea},
-		{name: "setting beats github.com", url: "https://github.com/o/r", hosts: map[string]planrepo.Provider{"github.com": gitlab}, want: glab},
+		{name: "setting beats github.com", url: "https://github.com/o/r", hosts: map[string]planrepo.Provider{"github.com": gitlab},
+			want: strings.Replace(glab, "gitlab.com", "github.com", 1)},
 		{name: "plain git", url: "https://git.example.com/o/r.git", hosts: map[string]planrepo.Provider{host: planrepo.ProviderGit}},
 		{name: "unknown host", url: "https://git.example.com/o/r.git"},
 		{name: "ssh alias", url: "git@work:o/r.git", hostname: "github.com", want: gh("github.com/o/r"), ssh: true},
 		{name: "ssh alias that is no host name", url: "git@git_work:o/r.git", hostname: "github.com", want: gh("github.com/o/r"), ssh: true},
 		{name: "ssh alias of a set host", url: "git@work:o/r.git", hosts: map[string]planrepo.Provider{host: github},
 			hostname: host, want: gh(host + "/o/r"), ssh: true},
+		{name: "ssh alias with its own setting", url: "git@work:o/r.git", hosts: map[string]planrepo.Provider{"work": github},
+			hostname: "github.com", want: gh("github.com/o/r"), ssh: true},
+		{name: "port", url: "https://git.example.com:8443/o/r.git", hosts: map[string]planrepo.Provider{host: gitlab},
+			want: strings.Replace(glab, "gitlab.com", host+":8443", 1)},
 		{name: "ssh fails", url: "git@work:o/r.git", hostname: "github.com", sshErr: errors.New("no ssh"), ssh: true},
 		{name: "credentials", url: "https://user:TOKEN@github.com/o/r.git", want: gh("github.com/o/r")},
 		{name: "ssh credentials", url: "ssh://user:TOKEN@github.com/o/r.git", want: gh("github.com/o/r")},
@@ -99,7 +104,7 @@ func TestOpenCommand(t *testing.T) {
 	})
 	t.Run("forge", func(t *testing.T) {
 		repo := Repo{Host: "github.com", Path: "o/r"}
-		for kind, want := range map[planrepo.Provider]string{github: gh("github.com/o/r"), gitlab: glab, gitea: tea, planrepo.ProviderGit: ""} {
+		for kind, want := range map[planrepo.Provider]string{github: gh("github.com/o/r"), gitlab: strings.Replace(glab, "gitlab.com", "github.com", 1), gitea: tea, planrepo.ProviderGit: ""} {
 			if got := (&Forge{Kind: kind, Repo: repo}).OpenCommand(n); got != want {
 				t.Errorf("%s: command = %q, want %q", kind, got, want)
 			}

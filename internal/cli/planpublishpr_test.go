@@ -190,7 +190,7 @@ func (e *prEnv) query(t *testing.T, sql string) {
 	}
 }
 
-// publish runs `plan publish --pr --base base` for the checkout dir.
+// publish runs `agi run plan publish --pr --base base` for the checkout dir.
 func (e *prEnv) publish(dir, base string) (int, string, string) {
 	return run("run", "plan", "publish", "--project", dir, "--plan", e.id, "--pr", "--base", base)
 }

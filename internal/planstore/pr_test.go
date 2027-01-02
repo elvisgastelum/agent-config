@@ -3,9 +3,13 @@ package planstore
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
@@ -319,6 +323,62 @@ func TestPublishPlanPRCancelledPush(t *testing.T) {
 	}
 	if rep.Commit == "" || ckTip(t, root) != rep.Commit || prRemoteTip(t, remote) != "" {
 		t.Errorf("local = %q, remote = %q, report = %+v", ckTip(t, root), prRemoteTip(t, remote), rep)
+	}
+}
+
+// A run that is stopped does not wait for a hook that goes on.
+func TestPublishPlanPRStoppedInAHook(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the hook that goes on keeps the temporary folders open")
+	}
+	root, _ := ckRepo(t)
+	p := ckWritten(t, root)
+	started := filepath.Join(t.TempDir(), "started")
+	ckHook(t, filepath.Join(root, ".git", "hooks"), "pre-push", "echo x > '"+started+"'\nsleep 20")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		for ctx.Err() == nil {
+			if _, err := os.Stat(started); err == nil {
+				cancel()
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}()
+	var pushes [][]string
+	begin := time.Now()
+	_, err := PublishPlanPR(ctx, root, p, prOptions(&prForge{}, "main", &pushes))
+	var pe *PlanPRError
+	if !errors.As(err, &pe) || !errors.Is(err, context.Canceled) || !pe.Unsure {
+		t.Errorf("error = %v", err)
+	}
+	if took := time.Since(begin); took > 17*time.Second {
+		t.Errorf("waited %s for the hook", took)
+	}
+}
+
+// The push reports a failure, but origin has the branch.
+func TestPublishPlanPRPushedAllTheSame(t *testing.T) {
+	root, remote := ckRepo(t)
+	p := ckWritten(t, root)
+	f := &prForge{}
+	var pushes [][]string
+	opt := prOptions(f, "main", &pushes)
+	opt.Git = ckGit{before: func(args []string) error {
+		if slices.Contains(args, "push") {
+			pgit(t, root, "push", "-q", "origin", ckRef+":"+ckRef)
+			return errors.New("git push: the connection broke")
+		}
+		return nil
+	}}
+	rep, err := prRun(t, context.Background(), root, p, opt)
+	var pe *PlanPRError
+	if !errors.As(err, &pe) || !pe.OnOrigin || strings.Contains(pe.Steps, "git push") || prRemoteTip(t, remote) != rep.Commit {
+		t.Fatalf("error = %v, report = %+v", err, rep)
+	}
+	rep, err = prRun(t, context.Background(), root, p, prOptions(f, "main", &pushes))
+	if err != nil || rep.Pushed || !rep.Opened {
+		t.Errorf("second run: report = %+v, error = %v", rep, err)
 	}
 }
 

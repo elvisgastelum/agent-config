@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	osexec "os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/gitsafe"
@@ -26,6 +28,9 @@ const maxProblems = 20
 type GitRunner interface {
 	Git(ctx context.Context, dir string, env []string, stdin []byte, args ...string) ([]byte, error)
 }
+
+// gitWaitDelay is how long ExecGit waits for the output of other processes once git has ended.
+const gitWaitDelay = 3 * time.Second
 
 // ExecGit is the GitRunner that starts real git processes.
 type ExecGit struct{}
@@ -52,7 +57,9 @@ func (ExecGit) Git(ctx context.Context, dir string, env []string, stdin []byte, 
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
+	// A hook, or what it started, can outlive a git that was stopped and keep these outputs open.
+	cmd.WaitDelay = gitWaitDelay
+	if err := cmd.Run(); err != nil && !errors.Is(err, osexec.ErrWaitDelay) { // git itself succeeded then
 		msg := "git"
 		if len(args) > 0 {
 			msg += " " + args[0]

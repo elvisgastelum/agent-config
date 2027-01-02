@@ -30,33 +30,41 @@ func OpenCommand(ctx context.Context, r InputRunner, dir string, hosts map[strin
 		return publicHosts[host]
 	}
 	kind := kindOf(repo.Host)
-	if name := sshName(remote); kind == "" && name != "" {
-		// As in connect, the alias may be no host name.
+	if name := sshName(remote); name != "" && publicHosts[repo.Host] == "" {
+		// The tools need the real host. As in connect, what is set for the alias itself comes first, and
+		// the alias may be no host name.
 		if key, ok := products.RemoteKey(remote); ok {
 			if host := sshHostname(ctx, r, dir, name); host != "" {
 				_, path, _ := strings.Cut(key, "/")
 				repo = parseRepo("ssh://" + host + "/" + path)
-				kind = kindOf(repo.Host)
+				if kind == "" {
+					kind = kindOf(repo.Host)
+				}
 			}
 		}
 	}
 	if repo.Host == "" {
 		return ""
 	}
+	repo.Port = webPort(remote)
 	return openCommand(kind, repo, n)
 }
 
 func openCommand(kind planrepo.Provider, repo Repo, n NewPR) string {
 	// With the markers, UpdateBody can update the pull request later.
 	body := blockStart + "\n" + n.Body + "\n" + blockEnd
+	// Without --repo, gh and glab may pick the parent of a fork.
 	var args []string
 	switch kind {
 	case planrepo.ProviderGitHub:
-		// Without --repo, gh may pick the parent of a fork.
 		args = []string{"gh", "pr", "create", "--repo", repo.Host + "/" + repo.Path,
 			"--head", n.Head, "--base", n.Base, "--title", n.Title, "--body", body}
 	case planrepo.ProviderGitLab:
-		args = []string{"glab", "mr", "create",
+		host := repo.Host
+		if repo.Port != "" {
+			host += ":" + repo.Port
+		}
+		args = []string{"glab", "mr", "create", "--repo", "https://" + host + "/" + repo.Path,
 			"--source-branch", n.Head, "--target-branch", n.Base, "--title", n.Title, "--description", body, "--yes"}
 	case planrepo.ProviderGitea:
 		args = []string{"tea", "pulls", "create",

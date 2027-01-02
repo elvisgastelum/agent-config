@@ -126,10 +126,11 @@ func publishPlanPR(cmd *cobra.Command, store planstore.Store, p planstore.Plan, 
 	}
 	again := "agi run plan publish --plan " + provider.ShellWord(p.ID) + " --pr --base " + provider.ShellWord(base)
 	if project != "" {
-		again += " --project " + provider.ShellWord(project)
+		again += " --project " + provider.ShellWord(root)
 	}
 	ctx, stop := untilStopped(cmd.Context())
 	defer stop()
+	context.AfterFunc(ctx, stop) // a second signal ends agi at once
 	kind := "pull request"
 	rep, err := planstore.PublishPlanPR(ctx, root, p, planstore.PlanPROptions{
 		PlanCommitOptions: planstore.PlanCommitOptions{Git: publishGit, Tokens: publishTokens(app.Paths())},
