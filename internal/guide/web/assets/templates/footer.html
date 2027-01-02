@@ -1,0 +1,13 @@
+<footer>
+<div>
+<p class="site">{{.T.Site}}</p>
+<p>{{.T.Footer.Version}} {{.Version}}.</p>
+<a class="button" href="{{.EPUB}}" download>{{.T.EPUB}}</a>
+</div>
+<nav aria-label="{{.T.Footer.Links}}">
+<ul>
+{{range .Nav}}<li><a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a></li>
+{{end}}<li><a href="https://github.com/elvisgastelum/agent-config">{{.T.Footer.GitHub}}</a></li>
+</ul>
+</nav>
+</footer>

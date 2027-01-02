@@ -76,9 +76,33 @@ jobs:
       # TestHookMedianRunTime bounds the median `agi run hook read-guard` run at
       # 30ms (RIG-39). Run beside every other test package, the runner's 4
       # cores are contended and the median drifts past the bound, so it is
-      # measured on its own.
+      # measured on its own. This runner is slow enough to fail that bound on an
+      # unchanged binary (36 to 39ms on 2027-01-01), so the step allows 60ms.
       - name: Hook timing
+        env:
+          AGI_TEST_HOOK_LIMIT: 60ms
         run: go test -count=1 -run '^TestHookMedianRunTime$' ./internal/cli
+
+      # Chrome for Testing, pinned by version and checksum; its libraries are on
+      # the runner (docs/ci.md), the workflow installs none. It runs after the
+      # hook timing test so that Chrome does not contend with it.
+      - name: Download Chrome
+        env:
+          CHROME_VERSION: 159.0.8154.112
+          CHROME_SHA256: 6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb
+        run: |
+          archive="$RUNNER_TEMP/chrome-linux64.zip"
+          curl -fsSL -o "$archive" "https://storage.googleapis.com/chrome-for-testing-public/${CHROME_VERSION}/linux64/chrome-linux64.zip"
+          echo "$CHROME_SHA256  $archive" | sha256sum --check --strict
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+
+      # AGI_TEST_CHROME makes Chrome required: here a missing Chrome, or one whose
+      # sandbox does not start, fails. Everywhere else the variable is not set and
+      # the tests skip without Chrome.
+      - name: Browser tests
+        env:
+          AGI_TEST_CHROME: ${{ runner.temp }}/chrome-linux64/chrome
+        run: go test -count=1 -timeout 20m ./internal/guide/browsertest
 
       # The git-clone install path, the one install every OS supports.
       - name: make install and uninstall

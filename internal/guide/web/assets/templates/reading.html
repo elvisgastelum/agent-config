@@ -1,0 +1,16 @@
+{{with .Section}}<p class="section"><a href="{{.Href}}">{{.Title}}</a></p>
+{{end -}}
+{{if .Untranslated}}<p class="note">{{.T.Reading.Untranslated}}</p>
+<div lang="{{.Untranslated}}">
+{{end -}}
+<h1>{{template "text" .Title}}</h1>
+<p class="lead">{{template "text" .Summary}}</p>
+{{if .Draft}}<p class="note">{{.T.Reading.Draft}} {{if .Body}}{{.T.Reading.DraftFacts}}{{else}}{{.T.Reading.DraftEmpty}}{{end}}</p>
+{{end}}
+{{- with .English}}<p class="note">{{$.T.Reading.Outdated}} <a href="{{.}}">{{$.T.Reading.ReadEnglish}}</a></p>
+{{end}}
+{{- with .List}}{{template "list" .}}{{end}}
+{{- .Body}}
+{{- if .Untranslated}}</div>
+{{end}}
+{{- template "quiz.html" . -}}

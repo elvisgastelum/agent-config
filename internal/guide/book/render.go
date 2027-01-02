@@ -71,6 +71,14 @@ func (l *loader) render(p *Page, file, markdown string) string {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
+		switch n.(type) {
+		case *ast.Link, *ast.AutoLink:
+			for up := n.Parent(); up != nil; up = up.Parent() {
+				if _, ok := up.(*ast.Heading); ok {
+					l.fault(fmt.Sprintf("%s:%d", file, line(n)), "a heading has no link: on the website the heading is a link to itself")
+				}
+			}
+		}
 		switch n := n.(type) {
 		case *ast.Link:
 			s.links = append(s.links, link{address: n.Destination.Value(src), line: line(n)})

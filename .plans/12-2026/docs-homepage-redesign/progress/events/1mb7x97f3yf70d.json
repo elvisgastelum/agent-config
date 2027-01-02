@@ -1,0 +1,10 @@
+{
+  "field": "ended_at",
+  "key": {
+    "session_id": "thread:delegated-task:command%3Amcp%3Ac4848a06-b2e4-4374-a1cb-44a5d5f4acf3%3Adelegate-task%3A0825c731-e964-4da5-af81-989af3226e07",
+    "ticket_id": "1mb7ggwwthrydp"
+  },
+  "table": "ticket_sessions",
+  "time": "2027-01-01T05:59:07.491Z",
+  "value": "2027-01-01 05:59:07"
+}

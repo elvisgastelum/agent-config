@@ -4,26 +4,17 @@ package web
 import (
 	"bytes"
 	"crypto/sha256"
-	"embed"
 	"errors"
 	"fmt"
 	"html/template"
 	"io/fs"
 	"path"
 	"regexp"
-	"slices"
 	"strings"
 	"testing/fstest"
 
 	"github.com/elvisgastelum/agent-config/internal/guide/book"
 )
-
-//go:embed assets
-var assets embed.FS
-
-var pageTemplate = template.Must(template.New("page.html").
-	Funcs(template.FuncMap{"parts": parts, "plain": plain}).
-	ParseFS(assets, "assets/page.html"))
 
 // EPUBName is the name of the EPUB in the language, in the root of the site.
 func EPUBName(l book.Lang) string {
@@ -55,9 +46,6 @@ type edition struct {
 	texts   texts
 }
 
-// firstPages are the ways into the guide that the home page leads with.
-var firstPages = []string{"why", "quick-start", "zero-to-hero", "choose"}
-
 // entry is a page of the site: the home page, the page of a section or a page of the book.
 type entry struct {
 	path           string // in the site, such as "items/planning.html" or "es-MX/items/planning.html"
@@ -88,7 +76,8 @@ type view struct {
 	entry
 	T                   texts
 	Lang                book.Lang
-	Home, Draft         bool
+	Home                *home // only on the home page
+	Draft               bool
 	Untranslated        book.Lang // the language of a page that is not in Lang yet
 	English             string    // the address of the English page, on an older translation of it
 	Languages           []language
@@ -96,8 +85,9 @@ type view struct {
 	EPUB, Version       string
 	Nav                 []link
 	Prev, Next, Section *link
-	First, List         []link // the ways in on the home page, and the sections or the pages below this one
+	List                []link // the pages below this one, on the page of a section
 	Body                template.HTML
+	Contents            []heading // the headings of the page, for On this page
 	PageKey             string
 	Questions           []question
 }
@@ -126,10 +116,7 @@ func Site(agiVersion string, editions ...Edition) (fs.FS, error) {
 		}
 		files[name] = &fstest.MapFile{Data: data, Mode: 0o644}
 	}
-	for _, name := range []string{"guide.css", "guide.js", "theme.js", "icon.svg"} {
-		data, err := assets.ReadFile("assets/" + name)
-		add(name, data, err)
-	}
+	sharedFiles(add)
 
 	all := make([]edition, len(editions))
 	for i, given := range editions {
@@ -163,7 +150,7 @@ func Site(agiVersion string, editions ...Edition) (fs.FS, error) {
 
 // entriesOf returns the pages of the book in the folder of the site, in reading order.
 func entriesOf(b *book.Book, folder string, t texts) []entry {
-	out := []entry{{path: folder + "index.html", Title: t.Home, Summary: t.HomeSummary, listed: true}}
+	out := []entry{{path: folder + "index.html", Title: t.Home.Name, Summary: t.Home.Summary, listed: true}}
 	for _, s := range book.Sections() {
 		head := len(out)
 		out = append(out, entry{path: folder + string(s) + "/index.html", Title: s.Title(b.Lang), Summary: t.Sections[s], section: s})
@@ -217,9 +204,12 @@ func newView(agiVersion string, all []edition, n, i int) view {
 		return link{Href: href(e.path, target.path), Title: target.Title, Summary: target.Summary, Current: target.path == e.path}
 	}
 	v := view{
-		entry: e, T: ed.texts, Lang: b.Lang, Home: e.section == "", Draft: e.page.Draft, Languages: languages(all, n, e),
+		entry: e, T: ed.texts, Lang: b.Lang, Draft: e.page.Draft, Languages: languages(all, n, e),
 		Root: href(e.path, ""), HomeHref: href(e.path, ed.folder+"index.html"),
 		EPUB: href(e.path, EPUBName(b.Lang)), Version: agiVersion,
+	}
+	if e.section == "" {
+		v.Home = homeOf(ed, to)
 	}
 	if e.isPage() && !e.page.Draft && e.page.Lang != b.Lang {
 		v.Untranslated = e.page.Lang
@@ -247,9 +237,6 @@ func newView(agiVersion string, all []edition, n, i int) view {
 			if open && e.isPage() {
 				v.Section = &l
 			}
-			if v.Home && other.section != "" {
-				v.List = append(v.List, l)
-			}
 		case open:
 			// The section of a listed page is listed too, and stands before it.
 			last := &v.Nav[len(v.Nav)-1]
@@ -257,17 +244,22 @@ func newView(agiVersion string, all []edition, n, i int) view {
 			if !e.isPage() {
 				v.List = append(v.List, l)
 			}
-		case v.Home && other.section == book.Start && slices.Contains(firstPages, other.page.Name):
-			v.First = append(v.First, l)
 		}
 	}
 	v.PageKey = path.Join(string(e.section), e.page.Name)
-	v.Body = body(b.RewriteLinks(e.page.XHTML, func(target book.Page) string { return href(e.path, ed.folder+pagePath(target)) }))
+	written := b.Lang // the language of the text of the page
+	if v.Untranslated != "" {
+		written = v.Untranslated
+	}
+	v.Body, v.Contents = body(b.RewriteLinks(e.page.XHTML, func(target book.Page) string { return href(e.path, ed.folder+pagePath(target)) }), textsOf[written])
 	if v.Untranslated != "" {
 		return v // the questions of the site are not in the language of the page
 	}
 	for _, q := range e.page.Questions {
 		v.Questions = append(v.Questions, question{Question: q, Key: fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%#v", q)))[:12]})
+	}
+	if len(v.Questions) > 0 {
+		v.Contents = append(v.Contents, heading{ID: "_questions", Text: template.HTML(template.HTMLEscapeString(ed.texts.Quiz.Questions))})
 	}
 	return v
 }
@@ -275,15 +267,23 @@ func newView(agiVersion string, all []edition, n, i int) view {
 var (
 	inlineCode = regexp.MustCompile(`<code>[^<]*</code>`)
 	optionName = regexp.MustCompile(`--[a-z][a-z-]*`)
-	tableBox   = strings.NewReplacer("<table>", `<div class="table"><table>`, "</table>", "</table></div>")
 )
 
-// body is the text of a page of the book as HTML. The book refuses raw HTML and escapes all text,
-// so a tag here is always one of its own.
-func body(xhtml string) template.HTML {
-	xhtml = tableBox.Replace(xhtml) // a wide table scrolls in its box, not with the page
+// body is the text of a page of the book as HTML, with its headings. The book refuses raw HTML and escapes all text,
+// so a tag here is always one of its own. t has the words of the language of the text.
+func body(xhtml string, t texts) (template.HTML, []heading) {
+	// A wide table or code block scrolls in its box, and the keyboard needs to reach the box to scroll it.
+	region := func(label string) string {
+		return `role="group" aria-label="` + template.HTMLEscapeString(label) + `" tabindex="0"`
+	}
+	xhtml = strings.NewReplacer(
+		"<table>", `<div class="table" `+region(t.Reading.Table)+`><table>`, "</table>", "</table></div>",
+		"<pre>", `<pre `+region(t.Reading.Code)+`>`,
+	).Replace(xhtml)
 	// A browser may break a line after a hyphen, and a lone -- means something else.
-	return template.HTML(inlineCode.ReplaceAllStringFunc(xhtml, func(code string) string {
+	xhtml = inlineCode.ReplaceAllStringFunc(xhtml, func(code string) string {
 		return optionName.ReplaceAllString(code, "<span>$0</span>")
-	}))
+	})
+	xhtml, contents := linkHeadings(xhtml)
+	return template.HTML(xhtml), contents
 }

@@ -190,6 +190,26 @@ func TestGoreleaserContract(t *testing.T) {
 		t.Errorf("wrap_in_directory must be absent or false, got %v", wrap)
 	}
 
+	// The binary holds the fonts of the guide, so their licenses ship with it.
+	files, _ := archive["files"].([]any)
+	for _, name := range []string{"LICENSE", "README.md"} {
+		if !slices.Contains(files, any(name)) {
+			t.Errorf("archive files must contain %s, got %v", name, files)
+		}
+	}
+	for _, src := range []string{
+		"internal/guide/web/assets/static/fonts/inter-OFL.txt",
+		"internal/guide/web/assets/static/fonts/jetbrains-mono-OFL.txt",
+	} {
+		want := map[string]any{"src": src, "strip_parent": true}
+		if !slices.ContainsFunc(files, func(f any) bool { return reflect.DeepEqual(f, want) }) {
+			t.Errorf("archive files must contain %v, got %v", want, files)
+		}
+		if _, err := os.Stat(repoPath(src)); err != nil {
+			t.Error(err)
+		}
+	}
+
 	checksum := asMap(t, doc["checksum"], "checksum")
 	if checksum["name_template"] != "checksums.txt" {
 		t.Errorf("checksum name_template must be checksums.txt, got %v", checksum["name_template"])
@@ -411,7 +431,7 @@ func TestWorkflowsAllowed(t *testing.T) {
 }
 
 // TestCIWorkflowSelfHosted pins ci.yml to the homelab runner: it runs on
-// every pull request and push to main, next or gueyp, so every job but windows
+// every pull request and push to its push branches, so every job but windows
 // must run on the self-hosted Linux runner and the main test run does not
 // depend on hosted capacity. The windows job runs only on a manual dispatch and
 // is pinned by TestCIWorkflowWindowsJob.
@@ -435,6 +455,83 @@ func TestCIWorkflowSelfHosted(t *testing.T) {
 	slices.Sort(names)
 	if want := []string{"test", "windows"}; !slices.Equal(names, want) {
 		t.Errorf("ci.yml must have exactly the jobs %v, got %v", want, names)
+	}
+}
+
+// TestCIWorkflowBrowserTests pins the browser tests of the guide website in job
+// test: Chrome is pinned by version and checksum, runs after the hook timing
+// test, and AGI_TEST_CHROME makes it required in that one step only. The sandbox
+// stays on, so no workflow may pass --no-sandbox.
+func TestCIWorkflowBrowserTests(t *testing.T) {
+	steps := releaseJobSteps(t, workflowJobs(t, "ci.yml"), "test")
+	named := func(name string) (int, map[string]any) {
+		t.Helper()
+		at, count := -1, 0
+		for i, s := range steps {
+			if s["name"] == name {
+				at, count = i, count+1
+			}
+		}
+		if count != 1 {
+			t.Fatalf("job test must have exactly one step %q, got %d", name, count)
+		}
+		return at, steps[at]
+	}
+	hook, _ := named("Hook timing")
+	chrome, step := named("Download Chrome")
+	env := asMap(t, step["env"], "Download Chrome env")
+	version, _ := env["CHROME_VERSION"].(string)
+	sum, _ := env["CHROME_SHA256"].(string)
+	if !regexp.MustCompile(`^\d+(\.\d+){3}$`).MatchString(version) || !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(sum) {
+		t.Errorf("Chrome must be pinned by version and checksum, got %v", env)
+	}
+	runsExactly(t, step,
+		`archive="$RUNNER_TEMP/chrome-linux64.zip"`,
+		`curl -fsSL -o "$archive" "https://storage.googleapis.com/chrome-for-testing-public/${CHROME_VERSION}/linux64/chrome-linux64.zip"`,
+		`echo "$CHROME_SHA256  $archive" | sha256sum --check --strict`,
+		`unzip -q "$archive" -d "$RUNNER_TEMP"`)
+	alwaysRuns(t, step)
+	browser, step := named("Browser tests")
+	if got := asMap(t, step["env"], "Browser tests env")["AGI_TEST_CHROME"]; got != "${{ runner.temp }}/chrome-linux64/chrome" {
+		t.Errorf("Browser tests must set AGI_TEST_CHROME to the pinned Chrome, got %v", got)
+	}
+	runsExactly(t, step, "go test -count=1 -timeout 20m ./internal/guide/browsertest")
+	alwaysRuns(t, step)
+	for _, s := range []map[string]any{steps[chrome], step} {
+		if _, ok := s["continue-on-error"]; ok {
+			t.Errorf("the step %q must not have continue-on-error", s["name"])
+		}
+	}
+	if !(hook < chrome && chrome < browser) {
+		t.Fatalf("the order must be Hook timing (%d), Download Chrome (%d), Browser tests (%d)", hook, chrome, browser)
+	}
+	// AGI_TEST_CHROME is set in that one step: required there, skipped elsewhere.
+	entries, err := os.ReadDir(repoPath(".github", "workflows"))
+	if err != nil {
+		t.Fatalf("read workflows dir: %v", err)
+	}
+	for _, e := range entries {
+		raw, err := os.ReadFile(repoPath(".github", "workflows", e.Name()))
+		if err != nil {
+			t.Fatalf("read %s: %v", e.Name(), err)
+		}
+		want := 0
+		if e.Name() == "ci.yml" {
+			want = 1
+		}
+		if got := strings.Count(string(raw), "AGI_TEST_CHROME:"); got != want {
+			t.Errorf("%s must set AGI_TEST_CHROME %d times, got %d", e.Name(), want, got)
+		}
+		if strings.Contains(string(raw), "--no-sandbox") {
+			t.Errorf("%s must not pass --no-sandbox: the sandbox of Chrome stays on", e.Name())
+		}
+	}
+	doc, err := os.ReadFile(repoPath("docs", "ci.md"))
+	if err != nil {
+		t.Fatalf("read docs/ci.md: %v", err)
+	}
+	if !strings.Contains(string(doc), version) {
+		t.Errorf("docs/ci.md must record the Chrome version %s pinned in ci.yml", version)
 	}
 }
 

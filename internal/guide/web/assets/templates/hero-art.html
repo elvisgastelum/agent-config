@@ -1,0 +1,41 @@
+{{/* The art of the hero: beside the title on wide screens, below it on narrow ones. It is decorative. */ -}}
+<svg class="hero-art-svg" viewBox="0 0 480 320" aria-hidden="true" focusable="false">
+<defs>
+<linearGradient id="_hero-line" gradientUnits="userSpaceOnUse" x1="24" x2="456" y1="0" y2="0"><stop class="hero-art-start" offset="0"/><stop class="hero-art-end" offset="1"/></linearGradient>
+<linearGradient id="_hero-done" x1="0" y1="0" x2="1" y2="1"><stop class="hero-art-start" offset="0"/><stop class="hero-art-end" offset="1"/></linearGradient>
+<radialGradient id="_hero-glow" gradientUnits="userSpaceOnUse" cx="404" cy="180" r="240"><stop class="hero-art-start" offset="0" stop-opacity="0.4"/><stop class="hero-art-start" offset="1" stop-opacity="0"/></radialGradient>
+{{/* A gradient in user space is local inside a use, so the dot has a plain color. */ -}}
+<g id="_hero-ticket">
+<rect class="hero-art-card" width="104" height="56" rx="12"/>
+<circle class="hero-art-dot" cx="20" cy="20" r="6"/>
+<rect class="hero-art-text" x="36" y="16" width="48" height="8" rx="4"/>
+<rect class="hero-art-detail" x="16" y="36" width="72" height="8" rx="4"/>
+</g>
+</defs>
+<rect class="hero-art-panel" x=".5" y=".5" width="479" height="319" rx="16"/>
+<rect class="hero-art-glow" x=".5" y=".5" width="479" height="319" rx="16" fill="url(#_hero-glow)"/>
+<g class="hero-art-lines" fill="none" stroke="url(#_hero-line)" stroke-width="4" stroke-linecap="round">
+<path class="hero-art-line" d="M128 100C160 100 156 140 188 140"/>
+<path class="hero-art-line" d="M128 180C160 180 156 140 188 140"/>
+<path class="hero-art-line" d="M128 180C160 180 156 220 188 220"/>
+<path class="hero-art-line" d="M128 260C160 260 156 220 188 220"/>
+<path class="hero-art-line" d="M292 140C324 140 320 164 352 164"/>
+<path class="hero-art-line" d="M292 220C324 220 320 196 352 196"/>
+</g>
+<g class="hero-art-wave" data-depth="-12">
+<text class="hero-art-label" x="76" y="48">{{.T.HeroArt.Wave1}}</text>
+<use class="hero-art-ticket" href="#_hero-ticket" x="24" y="72"/>
+<use class="hero-art-ticket" href="#_hero-ticket" x="24" y="152"/>
+<use class="hero-art-ticket" href="#_hero-ticket" x="24" y="232"/>
+</g>
+<g class="hero-art-wave">
+<text class="hero-art-label" x="240" y="48">{{.T.HeroArt.Wave2}}</text>
+<use class="hero-art-ticket" href="#_hero-ticket" x="188" y="112"/>
+<use class="hero-art-ticket" href="#_hero-ticket" x="188" y="192"/>
+</g>
+<g class="hero-art-done" data-depth="12">
+<text class="hero-art-label" x="404" y="48">{{.T.HeroArt.Ship}}</text>
+<rect class="hero-art-done-card" x="352" y="132" width="104" height="96" rx="16" fill="url(#_hero-done)"/>
+<path class="hero-art-check" d="M384 182l14 14 28-32" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>

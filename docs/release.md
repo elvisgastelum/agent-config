@@ -534,12 +534,12 @@ Every release (pre-release or stable) carries exactly these assets, where
 
 | Asset | Contents |
 | --- | --- |
-| `agent-config_<version>_linux_amd64.tar.gz` | `agi`, `LICENSE`, `README.md` |
-| `agent-config_<version>_linux_arm64.tar.gz` | `agi`, `LICENSE`, `README.md` |
-| `agent-config_<version>_darwin_amd64.tar.gz` | `agi`, `LICENSE`, `README.md` |
-| `agent-config_<version>_darwin_arm64.tar.gz` | `agi`, `LICENSE`, `README.md` |
-| `agent-config_<version>_windows_amd64.zip` | `agi.exe`, `agi-hook-shim.exe`, `LICENSE`, `README.md` |
-| `agent-config_<version>_windows_arm64.zip` | `agi.exe`, `agi-hook-shim.exe`, `LICENSE`, `README.md` |
+| `agent-config_<version>_linux_amd64.tar.gz` | `agi`, `LICENSE`, `README.md`, `inter-OFL.txt`, `jetbrains-mono-OFL.txt` |
+| `agent-config_<version>_linux_arm64.tar.gz` | `agi`, `LICENSE`, `README.md`, `inter-OFL.txt`, `jetbrains-mono-OFL.txt` |
+| `agent-config_<version>_darwin_amd64.tar.gz` | `agi`, `LICENSE`, `README.md`, `inter-OFL.txt`, `jetbrains-mono-OFL.txt` |
+| `agent-config_<version>_darwin_arm64.tar.gz` | `agi`, `LICENSE`, `README.md`, `inter-OFL.txt`, `jetbrains-mono-OFL.txt` |
+| `agent-config_<version>_windows_amd64.zip` | `agi.exe`, `agi-hook-shim.exe`, `LICENSE`, `README.md`, `inter-OFL.txt`, `jetbrains-mono-OFL.txt` |
+| `agent-config_<version>_windows_arm64.zip` | `agi.exe`, `agi-hook-shim.exe`, `LICENSE`, `README.md`, `inter-OFL.txt`, `jetbrains-mono-OFL.txt` |
 | `checksums.txt` | SHA-256 of each archive above |
 | `checksums.txt.sigstore.json` | Sigstore bundle: keyless cosign signature of `checksums.txt` |
 | `attestation.sigstore.json` | Sigstore bundle: build provenance attestation for every archive |

@@ -16,7 +16,12 @@ merge gate (RIG-160); nothing is a required check. Job `test`:
 - `go vet ./...` and `go test ./...`, the merge gate (what `make test` runs).
   The hook timing test (`TestHookMedianRunTime`, a 30ms median bound) runs in
   a step of its own: beside the other test packages the runner's cores are
-  contended and its median drifts past the bound.
+  contended and its median drifts past the bound. The step sets
+  `AGI_TEST_HOOK_LIMIT: 60ms`, because this runner can exceed 30ms even then;
+  everywhere else the bound stays 30ms.
+- The browser tests of the guide website (`internal/guide/browsertest`) with a
+  pinned Chrome, in steps after the hook timing test
+  ([Chrome for the browser tests](#chrome-for-the-browser-tests)).
 - A `make install` / `make uninstall` round trip into a temporary `PREFIX`,
   which also runs `agi --version` and `agent-config --version`.
 - The pure-Go check and the cross-build of every release target (RIG-158).
@@ -179,7 +184,7 @@ that decide what gets published.
 | Resources | 4 cores, 8 GiB RAM, 2 GiB swap, 40 GiB rootfs on `local-lvm`; `nesting=1,keyctl=1`; starts at boot | 4 cores (`cpuunits 50`), 4 GiB RAM, 1 GiB swap, 20 GiB rootfs on `local-lvm`; `nesting=1`; starts at boot |
 | Network | `192.168.1.101/24` on `vmbr0`, gateway and DNS `192.168.1.254` | `192.168.1.116/24`, gateway and DNS `192.168.1.254`; Proxmox firewall on (`firewall=1`) |
 | Runner | actions/runner 2.338.2 (linux-x64) in `/home/runner/actions-runner`, user `runner` | actions/runner 2.338.2 (linux-x64) in `/home/runner/actions-runner`, user `runner` |
-| Packages | `git`, `make`, `build-essential`, `curl`, `jq`, `gettext-base` and the runner's own dependencies | `git`, `curl`, `tar`, `jq`, `make`, `gettext-base`, `ca-certificates` and the runner's own dependencies |
+| Packages | `git`, `make`, `build-essential`, `curl`, `jq`, `gettext-base`, `unzip`, [Chrome's libraries](#chrome-libraries-on-the-pr-runner) and the runner's own dependencies | `git`, `curl`, `tar`, `jq`, `make`, `gettext-base`, `ca-certificates` and the runner's own dependencies |
 | sudo | `runner` has passwordless sudo | none: `sudo` is not installed |
 | Service | `actions.runner.elvisgastelum-agent-config-binary.gh-runner-agent-config.service` and `actions.runner.elvisgastelum-agent-config.gh-runner-agent-config.service` | `actions.runner.elvisgastelum-agent-config-binary.gh-runner-agent-config-release.service` and `actions.runner.elvisgastelum-agent-config.gh-runner-agent-config-release.service` |
 
@@ -273,6 +278,93 @@ pct exec 116 -- su - runner -c "cd ~/$dir && ./config.sh --unattended \
 ```sh
 pct exec 116 -- bash -c "cd /home/runner/$dir && ./svc.sh install runner && ./svc.sh start"
 ```
+
+### Chrome libraries on the PR runner
+
+The browser tests of the guide website run a downloaded Chrome on the PR
+runner, with its sandbox on. The owner installed its shared libraries once, on
+2026-12-31, from the `deb.deps` file of
+[Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/).
+A workflow never installs them, and no test may pass `--no-sandbox`. No container
+setting changed for the sandbox: it starts as `runner` with `nesting=1,keyctl=1`.
+
+To install them again, for example on a rebuilt runner, run this on `pve-3`. It
+ends with `sandbox-ok` in the page it prints; D-Bus errors before it are
+harmless.
+
+```sh
+cat <<'SCRIPT' | pct exec 101 -- bash -s
+set -eo pipefail
+apt-get update </dev/null
+apt-get install -y curl jq unzip </dev/null
+d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; cd "$d"
+url=$(curl -fsSL https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json |
+  jq -r '.channels.Stable.downloads.chrome[] | select(.platform=="linux64").url')
+curl -fsSLO "$url"
+unzip -q chrome-linux64.zip
+while read -r p || [ -n "$p" ]; do apt-get satisfy -y --no-install-recommends "$p" </dev/null; done < chrome-linux64/deb.deps
+chmod -R a+rX "$d"
+su - runner -c "$d/chrome-linux64/chrome --headless --dump-dom 'data:text/html,sandbox-ok'" </dev/null
+SCRIPT
+```
+
+The packages the first run added:
+
+```
+adwaita-icon-theme at-spi2-common dbus-user-session dconf-gsettings-backend
+dconf-service fontconfig fontconfig-config fonts-liberation gtk-update-icon-cache
+hicolor-icon-theme libasound2-data libasound2t64 libatk-bridge2.0-0t64
+libatk1.0-0t64 libatspi2.0-0t64 libavahi-client3 libavahi-common-data
+libavahi-common3 libcairo-gobject2 libcairo2 libcloudproviders0 libcolord2
+libcups2t64 libdatrie1 libdconf1 libdeflate0 libdrm-amdgpu1 libdrm-common
+libdrm-intel1 libdrm2 libepoxy0 libfontconfig1 libfreetype6 libfribidi0 libgbm1
+libgdk-pixbuf-2.0-0 libgdk-pixbuf2.0-common libglib2.0-0t64 libgraphite2-3
+libgtk-3-0t64 libgtk-3-common libharfbuzz0b libjbig0 libjpeg62-turbo liblcms2-2
+liblerc4 libllvm19 libnspr4 libnss3 libpango-1.0-0 libpangocairo-1.0-0
+libpangoft2-1.0-0 libpciaccess0 libpixman-1-0 libpng16-16t64 libsensors-config
+libsensors5 libsharpyuv0 libthai-data libthai0 libtiff6 libvulkan1
+libwayland-client0 libwayland-cursor0 libwayland-egl1 libwayland-server0 libwebp7
+libx11-6 libx11-data libx11-xcb1 libxau6 libxcb-dri3-0 libxcb-present0
+libxcb-randr0 libxcb-render0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb1
+libxcomposite1 libxcursor1 libxdamage1 libxdmcp6 libxext6 libxfixes3 libxi6
+libxinerama1 libxkbcommon0 libxrandr2 libxrender1 libxshmfence1 libz3-4
+mesa-libgallium shared-mime-info xdg-utils xkb-data
+```
+
+### Chrome for the browser tests
+
+`ci.yml` job `test` pins Chrome for Testing to version 159.0.8154.112
+(`CHROME_VERSION`) and to its SHA-256 (`CHROME_SHA256`). The step "Download
+Chrome" downloads the linux64 zip into the job's temporary folder on each run,
+and checks it with SHA-256 before it is unpacked. Google publishes no SHA-256 for
+the zip, so the value was computed from the download, whose MD5 matched the
+`x-goog-hash` header of the storage server.
+
+To update Chrome:
+
+1. Take the version of the `Stable` channel from
+   `last-known-good-versions-with-downloads.json` on the Chrome for Testing page.
+2. Download the `linux64` zip of that version. Compare its MD5 (base64) with the
+   `x-goog-hash` header of the storage server, and run `sha256sum` on it.
+3. Change `CHROME_VERSION` and `CHROME_SHA256` in `ci.yml`, and the version in
+   this section.
+4. Compare `chrome-linux64/deb.deps` in the zip with the libraries installed on
+   the runner, and install any that are missing as in the section above.
+
+`AGI_TEST_CHROME` makes Chrome required. It is set only in the step "Browser
+tests". Without it, the tests use a Chrome on `PATH` and skip when there is none
+or it does not start. That is the case for local runs, `release.yml`,
+`parity.yml` and the `windows` job. To run the tests locally:
+
+```sh
+AGI_TEST_CHROME=/path/to/chrome go test -count=1 ./internal/guide/browsertest
+```
+
+The sandbox stays on. If Chrome's sandbox cannot start, the step fails with
+Chrome's own error; no test or workflow may skip it with a flag.
+
+The axe-core script (4.14.1, MPL-2.0) is in
+`internal/guide/browsertest/testdata/axe`. Only the tests use it.
 
 ### PR runner upkeep
 

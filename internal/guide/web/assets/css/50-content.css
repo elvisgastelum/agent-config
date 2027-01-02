@@ -1,0 +1,20 @@
+code { font-family: var(--family-code); font-size: inherit; }
+:not(pre) > code { padding: 0 var(--space-1); border-radius: var(--radius-1); background: var(--card); }
+code span { white-space: nowrap; }
+h1 > code, #_nav code, .pages a > code, .turn code { padding: 0; background: none; }
+.card code { background: var(--panel); }
+pre, .code { margin: 0 0 var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-2); background: var(--panel); }
+pre { padding: var(--space-3) var(--space-4); overflow-x: auto; }
+pre:has(> .language-output) { background: none; color: var(--muted); }
+/* The button stands beside a short block and below a long one, so it hides no code. */
+.code { display: flex; flex-wrap: wrap; }
+.code pre { flex: 1 1 auto; max-width: 100%; margin: 0; border: 0; }
+.code button { align-self: start; margin: var(--space-2) var(--space-2) var(--space-2) auto; padding: var(--space-1) var(--space-2); min-width: 4rem; font-size: var(--font-3); line-height: var(--line-4); }
+
+.table { overflow-x: auto; margin-bottom: var(--space-4); }
+.table a:focus-visible { outline-offset: 0; }
+table { border-collapse: collapse; }
+th, td { padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+
+/* A diagram is drawn for a white page, so it gets one in both themes. */
+main img { display: block; max-width: 100%; height: auto; color-scheme: light; background: #ffffff; border-radius: var(--radius-2); }

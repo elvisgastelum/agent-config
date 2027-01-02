@@ -1,0 +1,8 @@
+{{/* How to install agi, on the home page. */ -}}
+<section class="install" aria-labelledby="_install">
+<h2 id="_install">{{.T.Install.Title}}</h2>
+{{range .T.Install.Ways}}<div class="install-way">
+<h3>{{.Label}}</h3>
+<pre role="group" aria-label="{{$.T.Reading.Code}}" tabindex="0"><code class="language-{{.Language}}">{{.Command}}</code></pre>
+</div>
+{{end}}</section>
