@@ -1,0 +1,27 @@
+main { max-width: 42rem; min-width: 0; }
+.lead { color: var(--muted); font-size: var(--font-5); line-height: var(--line-7); }
+.section { margin: var(--space-6) 0 calc(-1 * var(--space-4)); }
+.note { padding: var(--space-2) var(--space-4); background: var(--card); border-left: var(--space-1) solid var(--muted); }
+.section + .note { margin-top: var(--space-6); }
+h2, h3 { scroll-margin-top: var(--space-4); }
+/* A heading is a link to itself. The sign is silent for a screen reader, and the no-break space keeps it on the line
+   of the last word. */
+.anchor { color: inherit; text-decoration: none; }
+.anchor:hover { text-decoration: underline; }
+.anchor::after { content: " #" / ""; color: var(--muted); font-weight: 400; opacity: 0; }
+.anchor:hover::after, .anchor:focus-visible::after { opacity: 1; }
+@media (hover: none) { .anchor::after { opacity: 1; } }
+/* On this page: folded above the text, and beside it on a wide window, see 75-layout.css. */
+#_contents ul { list-style: none; margin: 0; padding: 0; }
+#_contents li { margin: 0; }
+#_contents li ul { padding-left: var(--space-4); }
+#_contents a { display: block; padding: var(--space-1) var(--space-2); border-radius: var(--radius-2); color: var(--muted); text-decoration: none; }
+#_contents a:hover { color: var(--text); text-decoration: underline; }
+#_contents a:focus-visible { outline-offset: calc(-1 * var(--ring)); } /* the column cuts off what is outside */
+#_contents code { padding: 0; background: none; }
+#_contents { max-width: 42rem; }
+#_contents details { margin-top: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-2); background: var(--card); }
+#_contents summary { padding: var(--space-2) var(--space-4); font-weight: 600; }
+#_contents details > ul { padding: 0 var(--space-2) var(--space-2); }
+#_contents > div { display: none; }
+#_contents p { margin: 0 0 var(--space-2); padding-inline: var(--space-2); font-weight: 600; }

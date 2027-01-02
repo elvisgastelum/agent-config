@@ -1,0 +1,10 @@
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-8) var(--space-12); margin-top: var(--space-16); padding: var(--space-8) 0 var(--space-12); border-top: 1px solid var(--border); color: var(--muted); }
+footer p { margin: 0; }
+footer .site { color: var(--text); font-weight: 700; }
+footer .button { margin-top: var(--space-4); }
+footer nav { flex: 1 1 16rem; max-width: 32rem; }
+footer ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--space-1) var(--space-4); margin: 0; padding: 0; list-style: none; }
+footer li { margin: 0; }
+footer li a { display: inline-block; padding-block: var(--space-1); color: var(--muted); text-decoration: none; }
+footer li a:hover { color: var(--text); text-decoration: underline; }
+footer li a[aria-current] { color: var(--text); font-weight: 600; }

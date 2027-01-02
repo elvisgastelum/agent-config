@@ -74,6 +74,11 @@ archives:
     files:
       - LICENSE
       - README.md
+      # The binary holds the fonts of the guide, whose license must come with every copy.
+      - src: internal/guide/web/assets/static/fonts/inter-OFL.txt
+        strip_parent: true
+      - src: internal/guide/web/assets/static/fonts/jetbrains-mono-OFL.txt
+        strip_parent: true
 
 checksum:
   name_template: checksums.txt

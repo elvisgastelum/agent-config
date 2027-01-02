@@ -1,0 +1,19 @@
+{{- if .Contents}}<nav id="_contents" aria-label="{{.T.Reading.Contents}}">
+<details>
+<summary>{{.T.Reading.Contents}}</summary>
+{{template "contents" .}}
+</details>
+<div>
+<p>{{.T.Reading.Contents}}</p>
+{{template "contents" .}}
+</div>
+</nav>
+{{end -}}
+{{- define "contents"}}<ul{{with $.Untranslated}} lang="{{.}}"{{end}}>
+{{range .Contents}}<li><a href="#{{.ID}}">{{.Text}}</a>
+{{- with .Below}}
+<ul>
+{{range .}}<li><a href="#{{.ID}}">{{.Text}}</a></li>
+{{end}}</ul>
+{{end}}</li>
+{{end}}</ul>{{end -}}

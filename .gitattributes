@@ -4,3 +4,4 @@
 * text=auto eol=lf
 # install.ps1 is served as is: LF on every checkout (RIG-67).
 *.ps1 text eol=lf
+*.woff2 binary

@@ -1,0 +1,9 @@
+{
+  "field": "status",
+  "key": {
+    "id": "1mb7m4xnxyj1zd"
+  },
+  "table": "tickets",
+  "time": "2027-01-01T19:11:58.689Z",
+  "value": "in_progress"
+}

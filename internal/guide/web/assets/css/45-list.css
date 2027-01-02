@@ -1,0 +1,4 @@
+.pages { list-style: none; padding: 0; }
+.pages li { margin: 0 0 var(--space-3); }
+.pages a { font-weight: 600; }
+.pages span { display: block; color: var(--muted); }

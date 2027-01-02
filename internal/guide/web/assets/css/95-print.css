@@ -1,0 +1,10 @@
+@media print {
+  :root, :root[data-theme] { color-scheme: light; }
+  header, footer, #_panel[popover], #_contents, .turn, .quiz, .code button { display: none; }
+  .anchor::after { content: none; }
+  pre { white-space: pre-wrap; }
+  .table { overflow: visible; }
+  /* Browsers leave out backgrounds on paper. */
+  .primary, .primary:hover { border-color: var(--muted); background: none; color: var(--text); }
+  .gradient-text { background: none; color: var(--text); }
+}

@@ -21,6 +21,7 @@ var contentTypes = map[string]string{
 	".epub":  "application/epub+zip",
 	".json":  "application/json",
 	".xhtml": "application/xhtml+xml",
+	".woff2": "font/woff2",
 }
 
 // newHandler answers GET and HEAD requests for files, when they name this computer and port.

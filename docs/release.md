@@ -534,12 +534,12 @@ Every release (pre-release or stable) carries exactly these assets, where
 
 | Asset | Contents |
 | --- | --- |
-| `agent-config_<version>_linux_amd64.tar.gz` | `agi`, `LICENSE`, `README.md` |
-| `agent-config_<version>_linux_arm64.tar.gz` | `agi`, `LICENSE`, `README.md` |
-| `agent-config_<version>_darwin_amd64.tar.gz` | `agi`, `LICENSE`, `README.md` |
-| `agent-config_<version>_darwin_arm64.tar.gz` | `agi`, `LICENSE`, `README.md` |
-| `agent-config_<version>_windows_amd64.zip` | `agi.exe`, `agi-hook-shim.exe`, `LICENSE`, `README.md` |
-| `agent-config_<version>_windows_arm64.zip` | `agi.exe`, `agi-hook-shim.exe`, `LICENSE`, `README.md` |
+| `agent-config_<version>_linux_amd64.tar.gz` | `agi`, `LICENSE`, `README.md`, `inter-OFL.txt`, `jetbrains-mono-OFL.txt` |
+| `agent-config_<version>_linux_arm64.tar.gz` | `agi`, `LICENSE`, `README.md`, `inter-OFL.txt`, `jetbrains-mono-OFL.txt` |
+| `agent-config_<version>_darwin_amd64.tar.gz` | `agi`, `LICENSE`, `README.md`, `inter-OFL.txt`, `jetbrains-mono-OFL.txt` |
+| `agent-config_<version>_darwin_arm64.tar.gz` | `agi`, `LICENSE`, `README.md`, `inter-OFL.txt`, `jetbrains-mono-OFL.txt` |
+| `agent-config_<version>_windows_amd64.zip` | `agi.exe`, `agi-hook-shim.exe`, `LICENSE`, `README.md`, `inter-OFL.txt`, `jetbrains-mono-OFL.txt` |
+| `agent-config_<version>_windows_arm64.zip` | `agi.exe`, `agi-hook-shim.exe`, `LICENSE`, `README.md`, `inter-OFL.txt`, `jetbrains-mono-OFL.txt` |
 | `checksums.txt` | SHA-256 of each archive above |
 | `checksums.txt.sigstore.json` | Sigstore bundle: keyless cosign signature of `checksums.txt` |
 | `attestation.sigstore.json` | Sigstore bundle: build provenance attestation for every archive |
@@ -674,6 +674,7 @@ the old resolver never offers a pre-release to it.
 | `v0.37.1` | 2026-12-31 | `d13dea2` (main after #316, the v0.37.1 notes) | [53029357817](https://github.com/elvisgastelum/agent-config/actions/runs/53029357817) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.37.1); the first one that published the [guide site](#the-guide-site) ([53031661385](https://github.com/elvisgastelum/agent-config/actions/runs/53031661385)) |
 | `v0.38.0` | 2027-01-01 | `b691554` (main after #323, the v0.38.0 notes) | [53086409863](https://github.com/elvisgastelum/agent-config/actions/runs/53086409863) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.38.0) (runs [53071395142](https://github.com/elvisgastelum/agent-config/actions/runs/53071395142), [53074228881](https://github.com/elvisgastelum/agent-config/actions/runs/53074228881) and [53080150936](https://github.com/elvisgastelum/agent-config/actions/runs/53080150936) stopped in their tests on a busy host before publishing; #329 gave the tests more time) |
 | `v0.39.0` | 2027-01-01 | `566878b` (main after #333, the v0.39.0 notes) | [53099301888](https://github.com/elvisgastelum/agent-config/actions/runs/53099301888) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.39.0); the [guide site](#the-guide-site) run ([53101503123](https://github.com/elvisgastelum/agent-config/actions/runs/53101503123)), `install.yml` ([53101587307](https://github.com/elvisgastelum/agent-config/actions/runs/53101587307)) and `packages.yml` ([53101589990](https://github.com/elvisgastelum/agent-config/actions/runs/53101589990)) checked the published release |
+| `v0.40.0` | 2027-01-01 | `d5115b3` (main after #355, the v0.40.0 notes) | [53239701555](https://github.com/elvisgastelum/agent-config/actions/runs/53239701555) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.40.0); the [guide site](#the-guide-site) run ([53241270431](https://github.com/elvisgastelum/agent-config/actions/runs/53241270431)), `install.yml` ([53241559857](https://github.com/elvisgastelum/agent-config/actions/runs/53241559857)) and `packages.yml` ([53241562773](https://github.com/elvisgastelum/agent-config/actions/runs/53241562773)) checked the published release |
 
 `v0.30.0-alpha.1` was first tagged on `021d633`, never released from there, and
 moved to `b032a32` before the first dispatch (RIG-95). The run took 9 minutes on

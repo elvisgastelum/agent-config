@@ -4,6 +4,18 @@ Notable changes to the Go `agi` CLI; this file records milestones. The GitHub
 release notes for a tag are that tag's section below, passed to GoReleaser by
 the release workflow.
 
+## v0.40.0
+
+This release redesigns the guide for people, on the website and in `agi guide --serve`, in English and Spanish. Nothing else in `agi` changes, and there is nothing to do after the update.
+
+### The guide
+
+- A new homepage: what agi does, the install commands as tabs, the features, how it works and the sections of the guide.
+- Guide pages have an "On this page" list, links on the headings, a reading progress bar and a highlight on the current heading.
+- Search forgives typos, jumps to a heading and groups its results by section.
+- A new top bar, phone menu and footer, with a dark style first and a light one. The fonts, Inter and JetBrains Mono, come with the guide, and their licenses are in the release archives.
+- The EPUB does not change.
+
 ## v0.39.0
 
 This release removes Gentle AI from agi. agi no longer installs, configures, checks or recommends it, and the first run after the update undoes what older versions wrote for it. agi does not uninstall Gentle AI itself.

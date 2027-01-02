@@ -1,0 +1,20 @@
+{{- with .Questions}}<section class="quiz" data-page="{{$.PageKey}}" aria-labelledby="_questions">
+<h2 id="_questions"><a class="anchor" href="#_questions">{{$.T.Quiz.Questions}}</a></h2>
+<p class="js-only">{{$.T.Quiz.Private}}</p>
+{{range .}}<form data-key="{{.Key}}" class="card" autocomplete="off">
+<fieldset>
+<legend>{{template "text" .Question.Question}}</legend>
+{{range .Answers}}<label><input type="radio" name="answer" required{{if .Correct}} data-correct{{end}}> <span>{{template "text" .Text}}</span></label>
+{{end}}</fieldset>
+<button class="primary js-only">{{$.T.Quiz.Check}}</button>
+<p class="result"></p>
+<details>
+<summary>{{$.T.Quiz.Explained}}</summary>
+<ul>
+{{range .Answers}}<li><strong>{{if .Correct}}{{$.T.Quiz.Right}}{{else}}{{$.T.Quiz.Wrong}}{{end}}:</strong> {{template "text" .Text}}<br><span class="why">{{template "text" .Explanation}}</span></li>
+{{end}}</ul>
+</details>
+</form>
+{{end}}<p class="score js-only"><span></span> <button type="button">{{$.T.Quiz.Again}}</button></p>
+</section>
+{{end -}}

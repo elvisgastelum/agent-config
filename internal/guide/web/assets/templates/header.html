@@ -1,0 +1,16 @@
+<header>
+<div>
+<a class="brand" href="{{.HomeHref}}">{{.T.Site}}</a>
+{{template "search.html" . -}}
+{{template "tools" . -}}
+<button id="_menu" type="button" popovertarget="_panel">{{.T.Header.Menu}}</button>
+</div>
+</header>
+{{define "tools" -}}
+<div class="tools">
+<a class="button" href="https://github.com/elvisgastelum/agent-config">{{.T.Header.GitHub}}</a>
+<button data-theme-toggle class="js-only" type="button" aria-label="{{.T.Header.DarkTheme}}">{{.T.Header.Dark}}</button>
+{{with .Languages}}<nav class="languages" aria-label="{{$.T.Header.Language}}">{{range .}}<a class="button" href="{{.Href}}" lang="{{.Lang}}" hreflang="{{.Lang}}">{{.Lang.Name}}</a>{{end}}</nav>
+{{end -}}
+</div>
+{{end -}}

@@ -45,7 +45,8 @@ When you remove an item, a workflow or a concept, remove its page too.
   page fits between two others. Pages with the same order are sorted by name.
 - The name is lower case words joined by hyphens. No other page may have it, except the page of a
   command.
-- Start the headings at `##`: the title is heading 1.
+- Start the headings at `##`: the title is heading 1. A heading has no link: on the website it is a link
+  to itself.
 - On an item page agi adds the generated facts below your text, under the heading "Facts and how to
   install it": the scope, the runtimes, the commands, the settings, and how to install and remove the
   item. Do not repeat them.

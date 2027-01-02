@@ -1,0 +1,38 @@
+<section class="hero bleed" aria-labelledby="_title">
+<div class="hero-inner">
+<div class="hero-copy">
+<h1 id="_title"><span class="gradient-text">{{.T.Home.Title}}</span> {{.T.Home.TitleRest}}</h1>
+<p class="lead">{{.T.Home.Lead}}</p>
+<div class="actions">
+{{with .Home.Begin}}<a class="button primary" href="{{.Href}}">{{$.T.Home.Begin}}</a>
+{{end}}<a class="button" href="https://github.com/elvisgastelum/agent-config">{{.T.Home.GitHub}}</a>
+</div>
+<button data-search class="search-box js-only" type="button" aria-haspopup="dialog"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="2"/><line x1="11" y1="11" x2="15" y2="15" stroke="currentColor" stroke-width="2"/></svg><span>{{.T.Home.Search}}</span><kbd aria-hidden="true">Ctrl K</kbd></button>
+<p class="hero-note">{{.T.Home.Note}}</p>
+</div>
+<div class="hero-art" data-depth="40">{{template "hero-art.html" .}}</div>
+</div>
+</section>
+{{/* install.html brings its own section. */ -}}
+{{template "install.html" . -}}
+<section class="features" aria-labelledby="_features">
+<h2 id="_features">{{.T.Home.FeaturesTitle}}</h2>
+<ul class="feature-list">
+{{range .Home.Features}}<li class="card"><h3>{{if .Href}}<a href="{{.Href}}">{{template "text" .Title}}</a>{{else}}{{template "text" .Title}}{{end}}</h3>
+<p>{{template "text" .Summary}}</p></li>
+{{end}}</ul>
+</section>
+<section class="how bleed" aria-labelledby="_how">
+<div class="how-inner">
+<h2 id="_how">{{.T.Home.StepsTitle}}</h2>
+<ol class="steps">
+{{range .T.Home.Steps}}<li><h3>{{template "text" .Title}}</h3>
+<p>{{template "text" .Text}}</p></li>
+{{end}}</ol>
+</div>
+</section>
+<section class="sections" aria-labelledby="_sections">
+<h2 id="_sections">{{.T.Home.Inside}}</h2>
+{{template "list" .Home.Sections -}}
+<p class="epub"><a class="button" href="{{.EPUB}}" download>{{.T.EPUB}}</a> {{.T.Home.ToRead}}</p>
+</section>

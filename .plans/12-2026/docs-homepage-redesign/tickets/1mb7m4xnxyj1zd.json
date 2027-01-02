@@ -1,0 +1,11 @@
+{
+  "done_when": "The footer uses the design tokens in light and dark and stays on the 4px grid; its links work by keyboard with visible focus and without JavaScript; it fits 320px and 1280px with no horizontal scroll and prints as it does today or better; English and Spanish text is listed in the PR; go test ./... passes, and browser tests with no axe WCAG 2.2 AA violations pass when the browser harness is already on the integration branch",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7m4xnxyj1zd",
+  "kind": "story",
+  "outcome": "The footer matches the redesigned homepage and guide pages in English and Spanish",
+  "size": "P1",
+  "title": "Restyle the footer to the new design",
+  "touches": "internal/guide/web footer template, CSS and texts, footer tests",
+  "tracker_id": null
+}
